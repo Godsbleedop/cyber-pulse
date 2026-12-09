@@ -127,12 +127,29 @@ function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
 
+function loadBookmarks() {
+  try { return JSON.parse(localStorage.getItem("cyberpulse-bookmarks") || "[]"); } catch (e) { return []; }
+}
+function saveBookmarks() {
+  try { localStorage.setItem("cyberpulse-bookmarks", JSON.stringify(bookmarks)); } catch (e) {}
+}
+function isBookmarked(link) { return bookmarks.includes(link); }
+function toggleBookmark(link) {
+  if (bookmarks.includes(link)) bookmarks = bookmarks.filter((x) => x !== link);
+  else bookmarks.push(link);
+  saveBookmarks();
+  renderBento();
+  renderSavedToggle();
+}
+
 // ---------------------------------------------------------------------------
 // State + filters (transient, not persisted)
 // ---------------------------------------------------------------------------
 const state = { news: [], cves: [], forums: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
 const filter = { source: "all", category: "all", severity: "all", time: "all" };
 let searchQuery = "";
+let bookmarks = loadBookmarks();
+let savedOnly = false;
 
 // ---------------------------------------------------------------------------
 // Filtering helpers
@@ -186,6 +203,7 @@ function visibleNews() {
     if (filter.category !== "all" && i.category !== filter.category) return false;
     if (!inTimeRange(i.date)) return false;
     if (!matchesSearch(i.title)) return false;
+    if (savedOnly && !isBookmarked(i.link)) return false;
     return true;
   });
   items.sort((a, b) => {
@@ -246,11 +264,11 @@ function newsCard(item, cls) {
   e.dataset.category = item.category;
   const fav = isFavorite(item.category);
   if (fav) e.classList.add("card--favorite");
+  const saved = isBookmarked(item.link);
   const time = timeAgo(item.date);
   const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
-  const star = fav ? `<span class="card__star" title="Favorite">★</span>` : "";
   e.innerHTML = `
-    ${star}
+    <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${saved ? "★" : "☆"}</button>
     <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
@@ -378,6 +396,11 @@ function renderFilterBar() {
 
   document.getElementById("filter-severity").value = filter.severity;
   document.getElementById("filter-time").value = filter.time;
+}
+
+function renderSavedToggle() {
+  const btn = document.getElementById("saved-toggle");
+  if (btn) btn.setAttribute("aria-pressed", savedOnly ? "true" : "false");
 }
 
 // ---------------------------------------------------------------------------
@@ -529,6 +552,7 @@ function refresh() {
   saveSettings();
   applySettings();
   renderFilterBar();
+  renderSavedToggle();
   renderBento();
   renderCves();
   renderForums();
@@ -539,6 +563,7 @@ function refresh() {
 function renderAll() {
   applySettings();
   renderFilterBar();
+  renderSavedToggle();
   renderBento();
   renderCves();
   renderForums();
@@ -594,6 +619,20 @@ document.getElementById("filter-reset").addEventListener("click", () => {
 searchInput.addEventListener("input", () => {
   searchQuery = searchInput.value.trim().toLowerCase();
   renderBento(); renderCves(); renderForums(); renderLearn();
+});
+
+// Saved view + bookmark toggle on cards (event delegation)
+document.getElementById("saved-toggle").addEventListener("click", () => {
+  savedOnly = !savedOnly;
+  renderSavedToggle();
+  renderBento();
+});
+document.getElementById("bento").addEventListener("click", (e) => {
+  const btn = e.target.closest(".card__bookmark");
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  toggleBookmark(btn.dataset.link);
 });
 
 // Drawer open/close

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberPulse — Security News &amp; New Attacks</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;900&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead__topline">
+      <span>Cybersecurity · Vulnerabilities · Communities</span>
+      <time id="today"></time>
+    </div>
+    <h1 class="nameplate">CyberPulse</h1>
+    <p class="tagline">Security news, new attacks, and the forums — in one place.</p>
+    <div class="masthead__rule"></div>
+  </header>
+
+  <nav class="sections">
+    <a href="#news">News</a>
+    <a href="#cves">New Attacks</a>
+    <a href="#forums">Forums</a>
+    <a href="#learn">Learn</a>
+  </nav>
+
+  <main>
+    <section id="news">
+      <h2 class="section-head">News</h2>
+      <div class="feed feed--grid" data-src="news"></div>
+    </section>
+
+    <section id="cves">
+      <h2 class="section-head">New Attacks / CVEs</h2>
+      <div class="feed" data-src="cves"></div>
+    </section>
+
+    <section id="forums">
+      <h2 class="section-head">Forums</h2>
+      <div class="feed" data-src="forums"></div>
+    </section>
+
+    <section id="learn">
+      <h2 class="section-head">Learn</h2>
+      <div class="feed" data-src="learn"></div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <p>CyberPulse — a personal security digest.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

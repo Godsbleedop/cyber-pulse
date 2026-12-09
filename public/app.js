@@ -1,4 +1,4 @@
-// CyberPulse frontend — magazine bento grid.
+// CyberPulse frontend — magazine bento grid with customization.
 
 // ---------------------------------------------------------------------------
 // Theme toggle — the initial theme is applied by the inline script in <head>.
@@ -18,6 +18,52 @@ if (themeToggle) {
     syncLabel();
   });
 }
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+const CATEGORY_COLORS = {
+  "Ransomware": "#ef4444",
+  "Vulnerabilities/Zero-days": "#f59e0b",
+  "Data Breaches": "#f97316",
+  "Malware": "#a855f7",
+  "Phishing/Social Engineering": "#06b6d4",
+  "Cloud & Supply Chain": "#3b82f6",
+  "AI & Security": "#14b8a6",
+  "Policy & Law": "#22c55e",
+  "Other": "#9ca3af",
+};
+
+const SOURCE_DEFS = [
+  { key: "bleepingcomputer", label: "BleepingComputer", type: "news" },
+  { key: "thehackernews", label: "The Hacker News", type: "news" },
+  { key: "krebs", label: "Krebs on Security", type: "news" },
+  { key: "advisories", label: "GitHub Advisories", type: "cves" },
+  { key: "reddit", label: "Reddit", type: "forums" },
+  { key: "hackernews", label: "Hacker News (forum)", type: "forums" },
+  { key: "lobsters", label: "Lobsters", type: "forums" },
+];
+
+const NEWS_SOURCE_KEY = {
+  "BleepingComputer": "bleepingcomputer",
+  "The Hacker News": "thehackernews",
+  "Krebs on Security": "krebs",
+};
+const FORUM_PLATFORM_KEY = { "Reddit": "reddit", "Hacker News": "hackernews", "Lobsters": "lobsters" };
+
+const DEFAULT_SETTINGS = {
+  sources: {
+    bleepingcomputer: true, thehackernews: true, krebs: true,
+    advisories: true, reddit: true, hackernews: true, lobsters: true,
+  },
+  sections: { news: true, attacks: true, forums: true, learn: true },
+  widgetOrder: ["attacks", "forums", "learn"],
+  favoriteCategories: [],
+  mutedKeywords: [],
+  density: "comfortable",
+};
+
+const SETTINGS_KEY = "cyberpulse-settings";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -43,19 +89,6 @@ function timeAgo(iso) {
   return `${Math.floor(d / 30)}mo ago`;
 }
 
-// Per-category label color (frontend concern). Falls back to "Other".
-const CATEGORY_COLORS = {
-  "Ransomware": "#ef4444",
-  "Vulnerabilities/Zero-days": "#f59e0b",
-  "Data Breaches": "#f97316",
-  "Malware": "#a855f7",
-  "Phishing/Social Engineering": "#06b6d4",
-  "Cloud & Supply Chain": "#3b82f6",
-  "AI & Security": "#14b8a6",
-  "Policy & Law": "#22c55e",
-  "Other": "#9ca3af",
-};
-
 function categoryColor(category) {
   return CATEGORY_COLORS[category] || CATEGORY_COLORS["Other"];
 }
@@ -67,19 +100,131 @@ function status(text) {
   return p;
 }
 
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
 // ---------------------------------------------------------------------------
-// State + filters
+// Settings (persisted in localStorage)
+// ---------------------------------------------------------------------------
+function loadSettings() {
+  let s = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      s = { ...s, ...p, sources: { ...s.sources, ...p.sources }, sections: { ...s.sections, ...p.sections } };
+    }
+  } catch (e) {}
+  return s;
+}
+
+let settings = loadSettings();
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+}
+
+// ---------------------------------------------------------------------------
+// State + filters (transient, not persisted)
 // ---------------------------------------------------------------------------
 const state = { news: [], cves: [], forums: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
-let categoryFilter = null;
+const filter = { source: "all", category: "all", severity: "all", time: "all" };
 let searchQuery = "";
 
-function filteredNews() {
-  return state.news.filter((i) => {
-    if (categoryFilter && i.category !== categoryFilter) return false;
-    if (searchQuery && !String(i.title).toLowerCase().includes(searchQuery)) return false;
+// ---------------------------------------------------------------------------
+// Filtering helpers
+// ---------------------------------------------------------------------------
+function isFavorite(cat) { return settings.favoriteCategories.includes(cat); }
+
+function hasMutedKeyword(title) {
+  const t = String(title || "").toLowerCase();
+  return settings.mutedKeywords.some((k) => t.includes(k.toLowerCase()));
+}
+
+function inTimeRange(iso) {
+  if (filter.time === "all" || !iso) return true;
+  const ms = new Date(iso).getTime();
+  if (isNaN(ms)) return true;
+  const age = Date.now() - ms;
+  if (filter.time === "today") return age < 86400000;
+  if (filter.time === "7d") return age < 7 * 86400000;
+  if (filter.time === "30d") return age < 30 * 86400000;
+  return true;
+}
+
+function matchesSearch(text) {
+  if (!searchQuery) return true;
+  return String(text || "").toLowerCase().includes(searchQuery);
+}
+
+function newsSourceKey(i) { return NEWS_SOURCE_KEY[i.source]; }
+function forumKey(p) { return FORUM_PLATFORM_KEY[p.platform]; }
+
+function isNewsEnabled(i) {
+  const key = newsSourceKey(i);
+  return key ? settings.sources[key] !== false : true;
+}
+function isForumEnabled(p) {
+  const key = forumKey(p);
+  return key ? settings.sources[key] !== false : true;
+}
+function passesSourceFilter(key) {
+  return filter.source === "all" || filter.source === key;
+}
+
+// ---------------------------------------------------------------------------
+// Visible-content pipelines
+// ---------------------------------------------------------------------------
+function visibleNews() {
+  const items = state.news.filter((i) => {
+    if (!isNewsEnabled(i)) return false;
+    if (!passesSourceFilter(newsSourceKey(i))) return false;
+    if (hasMutedKeyword(i.title)) return false;
+    if (filter.category !== "all" && i.category !== filter.category) return false;
+    if (!inTimeRange(i.date)) return false;
+    if (!matchesSearch(i.title)) return false;
     return true;
   });
+  items.sort((a, b) => {
+    const fa = isFavorite(a.category), fb = isFavorite(b.category);
+    if (fa !== fb) return fa ? -1 : 1;
+    return new Date(b.date || 0) - new Date(a.date || 0);
+  });
+  return items;
+}
+
+function visibleCves() {
+  return state.cves.filter((cve) => {
+    if (settings.sources.advisories === false) return false;
+    if (!passesSourceFilter("advisories")) return false;
+    if (filter.severity !== "all" && (cve.severity || "unknown").toLowerCase() !== filter.severity) return false;
+    if (!inTimeRange(cve.published)) return false;
+    if (!matchesSearch((cve.summary || "") + " " + (cve.cve || cve.id || ""))) return false;
+    return true;
+  });
+}
+
+function visibleForums() {
+  return state.forums
+    .filter((p) => {
+      if (!isForumEnabled(p)) return false;
+      if (!passesSourceFilter(forumKey(p))) return false;
+      if (!inTimeRange(p.date)) return false;
+      if (!matchesSearch(p.title)) return false;
+      return true;
+    })
+    .sort((a, b) => (b.score || 0) - (a.score || 0));
+}
+
+function visibleLearn() {
+  if (!searchQuery) return state.learn;
+  return {
+    glossary: state.learn.glossary.filter((g) => matchesSearch(g.term + " " + g.definition)),
+    learningPaths: state.learn.learningPaths.filter((l) => matchesSearch(l.title)),
+  };
 }
 
 function flattenForums(f) {
@@ -89,80 +234,23 @@ function flattenForums(f) {
     if (!group || group.error || !group.items) continue;
     group.items.forEach((p) => out.push({ ...p, platform: p.platform || labels[key] || key }));
   }
-  out.sort((a, b) => (b.score || 0) - (a.score || 0));
   return out;
-}
-
-// ---------------------------------------------------------------------------
-// Load data
-// ---------------------------------------------------------------------------
-async function load() {
-  try {
-    const [news, cves, forums, categories, learn] = await Promise.all([
-      fetch("/api/news").then((r) => r.json()),
-      fetch("/api/cves").then((r) => r.json()),
-      fetch("/api/forums").then((r) => r.json()),
-      fetch("/api/categories").then((r) => r.json()),
-      fetch("/api/learn").then((r) => r.json()),
-    ]);
-
-    state.news = news
-      .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
-      .filter((i) => i && i.title)
-      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-
-    state.cves = Array.isArray(cves) ? cves : [];
-    state.forums = flattenForums(forums);
-    state.categories = categories || {};
-    state.learn = learn;
-
-    renderAll();
-  } catch (err) {
-    document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
-  }
 }
 
 // ---------------------------------------------------------------------------
 // Renderers
 // ---------------------------------------------------------------------------
-function renderChips() {
-  const chips = document.getElementById("chips");
-  chips.innerHTML = "";
-
-  const makeChip = (label, value, count) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "chip" + (categoryFilter === value ? " chip--active" : "");
-    b.textContent = label;
-    if (count != null) {
-      const s = document.createElement("span");
-      s.className = "chip__count";
-      s.textContent = count;
-      b.appendChild(s);
-    }
-    b.addEventListener("click", () => setCategoryFilter(value));
-    return b;
-  };
-
-  chips.appendChild(makeChip("All", null, state.news.length));
-
-  const entries = Object.entries(state.categories).sort((a, b) => b[1] - a[1]);
-  entries.forEach(([cat, count]) => chips.appendChild(makeChip(cat, cat, count)));
-}
-
-function setCategoryFilter(cat) {
-  categoryFilter = cat;
-  renderChips();
-  renderBento();
-}
-
 function newsCard(item, cls) {
   const e = document.createElement("article");
   e.className = "card " + cls;
   e.dataset.category = item.category;
+  const fav = isFavorite(item.category);
+  if (fav) e.classList.add("card--favorite");
   const time = timeAgo(item.date);
   const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
+  const star = fav ? `<span class="card__star" title="Favorite">★</span>` : "";
   e.innerHTML = `
+    ${star}
     <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
@@ -177,9 +265,9 @@ function newsCard(item, cls) {
 function renderBento() {
   const bento = document.getElementById("bento");
   bento.innerHTML = "";
-  const items = filteredNews();
+  const items = visibleNews();
   if (!items.length) {
-    bento.appendChild(status("No stories match."));
+    bento.appendChild(status("No stories match your filters."));
     return;
   }
   items.forEach((item, i) => {
@@ -191,7 +279,7 @@ function renderBento() {
 function renderCves() {
   const list = document.getElementById("cves");
   list.innerHTML = "";
-  state.cves.slice(0, 8).forEach((cve) => {
+  visibleCves().slice(0, 8).forEach((cve) => {
     const sev = (cve.severity || "unknown").toLowerCase();
     const li = document.createElement("li");
     li.className = "cve";
@@ -208,7 +296,7 @@ function renderCves() {
 function renderForums() {
   const list = document.getElementById("forums");
   list.innerHTML = "";
-  state.forums.slice(0, 7).forEach((p) => {
+  visibleForums().slice(0, 7).forEach((p) => {
     const li = document.createElement("li");
     li.className = "forum";
     li.innerHTML = `
@@ -221,7 +309,7 @@ function renderForums() {
 function renderLearn() {
   const wrap = document.getElementById("learn");
   wrap.innerHTML = "";
-  const { glossary, learningPaths } = state.learn;
+  const { glossary, learningPaths } = visibleLearn();
 
   const g = document.createElement("div");
   g.className = "glossary";
@@ -247,27 +335,295 @@ function renderLearn() {
   wrap.appendChild(p);
 }
 
-function renderAll() {
-  renderChips();
+// ---------------------------------------------------------------------------
+// Settings application
+// ---------------------------------------------------------------------------
+function applySections() {
+  ["news", "attacks", "forums", "learn"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.hidden = !settings.sections[id];
+  });
+  const sidebar = document.querySelector(".sidebar");
+  if (sidebar) {
+    settings.widgetOrder.forEach((id) => {
+      const node = document.getElementById(id);
+      if (node && node.parentElement === sidebar) sidebar.appendChild(node);
+    });
+  }
+}
+
+function applyDensity() {
+  document.documentElement.setAttribute("data-density", settings.density);
+}
+
+function applySettings() {
+  applySections();
+  applyDensity();
+}
+
+// ---------------------------------------------------------------------------
+// Filter bar
+// ---------------------------------------------------------------------------
+function renderFilterBar() {
+  const src = document.getElementById("filter-source");
+  src.innerHTML = '<option value="all">All sources</option>' +
+    SOURCE_DEFS.map((d) => `<option value="${d.key}">${escapeHtml(d.label)}</option>`).join("");
+  src.value = filter.source;
+
+  const cat = document.getElementById("filter-category");
+  const cats = Object.entries(state.categories).sort((a, b) => b[1] - a[1]);
+  cat.innerHTML = '<option value="all">All categories</option>' +
+    cats.map(([c, n]) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${n})</option>`).join("");
+  cat.value = filter.category;
+
+  document.getElementById("filter-severity").value = filter.severity;
+  document.getElementById("filter-time").value = filter.time;
+}
+
+// ---------------------------------------------------------------------------
+// Drawer
+// ---------------------------------------------------------------------------
+function makeSwitch(checked, onChange) {
+  const btn = el("button", "switch", "");
+  btn.type = "button";
+  btn.setAttribute("role", "switch");
+  btn.setAttribute("aria-checked", checked ? "true" : "false");
+  btn.innerHTML = '<span class="switch__track"><span class="switch__thumb"></span></span>';
+  btn.addEventListener("click", () => onChange(!checked));
+  return btn;
+}
+
+function renderSourceList() {
+  const list = document.getElementById("source-list");
+  list.innerHTML = "";
+  SOURCE_DEFS.forEach((def) => {
+    const row = el("div", "toggle-row", "");
+    const left = el("div", "toggle-row__left", "");
+    left.appendChild(el("span", "toggle-row__label", def.label));
+    row.appendChild(left);
+    row.appendChild(makeSwitch(settings.sources[def.key], (on) => {
+      settings.sources[def.key] = on;
+      refresh();
+    }));
+    list.appendChild(row);
+  });
+}
+
+let dragId = null;
+function attachDrag(row, id) {
+  row.draggable = true;
+  row.addEventListener("dragstart", () => { dragId = id; row.classList.add("dragging"); });
+  row.addEventListener("dragend", () => { dragId = null; row.classList.remove("dragging"); });
+  row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("drag-over"); });
+  row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+  row.addEventListener("drop", (e) => {
+    e.preventDefault();
+    row.classList.remove("drag-over");
+    if (!dragId || dragId === id) return;
+    const order = settings.widgetOrder.filter((x) => x !== dragId);
+    order.splice(order.indexOf(id), 0, dragId);
+    settings.widgetOrder = order;
+    refresh();
+  });
+}
+
+function renderSectionList() {
+  const list = document.getElementById("section-list");
+  list.innerHTML = "";
+  const sections = [
+    { id: "news", label: "News", draggable: false },
+    { id: "attacks", label: "Latest CVEs", draggable: true },
+    { id: "forums", label: "Trending on Forums", draggable: true },
+    { id: "learn", label: "Learn", draggable: true },
+  ];
+  const ordered = sections.filter((s) => !s.draggable);
+  settings.widgetOrder.forEach((id) => {
+    const s = sections.find((x) => x.id === id);
+    if (s) ordered.push(s);
+  });
+  sections.filter((s) => s.draggable && !settings.widgetOrder.includes(s.id)).forEach((s) => ordered.push(s));
+
+  ordered.forEach((s) => {
+    const row = el("div", "toggle-row", "");
+    const left = el("div", "toggle-row__left", "");
+    if (s.draggable) {
+      const handle = el("span", "drag-handle", "⋮⋮");
+      handle.setAttribute("aria-hidden", "true");
+      left.appendChild(handle);
+    }
+    left.appendChild(el("span", "toggle-row__label", s.label));
+    row.appendChild(left);
+    row.appendChild(makeSwitch(settings.sections[s.id], (on) => {
+      settings.sections[s.id] = on;
+      refresh();
+    }));
+    if (s.draggable) attachDrag(row, s.id);
+    list.appendChild(row);
+  });
+}
+
+function renderFavorites() {
+  const grid = document.getElementById("favorite-list");
+  grid.innerHTML = "";
+  const cats = Object.keys(state.categories).sort();
+  if (!cats.length) {
+    grid.appendChild(el("span", "drawer__hint", "Categories appear once stories load."));
+    return;
+  }
+  cats.forEach((c) => {
+    const active = settings.favoriteCategories.includes(c);
+    const chip = el("button", "fav-chip" + (active ? " fav-chip--active" : ""), c);
+    chip.type = "button";
+    chip.setAttribute("aria-pressed", active ? "true" : "false");
+    chip.addEventListener("click", () => {
+      settings.favoriteCategories = active
+        ? settings.favoriteCategories.filter((x) => x !== c)
+        : [...settings.favoriteCategories, c];
+      refresh();
+    });
+    grid.appendChild(chip);
+  });
+}
+
+function renderMutedList() {
+  const list = document.getElementById("muted-list");
+  list.innerHTML = "";
+  if (!settings.mutedKeywords.length) {
+    list.appendChild(el("span", "drawer__hint", "No muted keywords."));
+    return;
+  }
+  settings.mutedKeywords.forEach((kw) => {
+    const chip = el("span", "muted-chip", "");
+    chip.appendChild(el("span", "", kw));
+    const rm = el("button", "muted-chip__remove", "×");
+    rm.type = "button";
+    rm.setAttribute("aria-label", "Remove " + kw);
+    rm.addEventListener("click", () => {
+      settings.mutedKeywords = settings.mutedKeywords.filter((x) => x !== kw);
+      refresh();
+    });
+    chip.appendChild(rm);
+    list.appendChild(chip);
+  });
+}
+
+function renderDensity() {
+  document.querySelectorAll("#density button").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.density === settings.density ? "true" : "false");
+    b.onclick = () => { settings.density = b.dataset.density; refresh(); };
+  });
+}
+
+function renderDrawer() {
+  renderSourceList();
+  renderSectionList();
+  renderFavorites();
+  renderMutedList();
+  renderDensity();
+}
+
+// ---------------------------------------------------------------------------
+// Refresh
+// ---------------------------------------------------------------------------
+function refresh() {
+  saveSettings();
+  applySettings();
+  renderFilterBar();
   renderBento();
   renderCves();
   renderForums();
   renderLearn();
+  renderDrawer();
+}
+
+function renderAll() {
+  applySettings();
+  renderFilterBar();
+  renderBento();
+  renderCves();
+  renderForums();
+  renderLearn();
+  renderDrawer();
 }
 
 // ---------------------------------------------------------------------------
-// Search
+// Load data
 // ---------------------------------------------------------------------------
-const searchToggle = document.getElementById("search-toggle");
-const searchbar = document.getElementById("searchbar");
+async function load() {
+  try {
+    const [news, cves, forums, categories, learn] = await Promise.all([
+      fetch("/api/news").then((r) => r.json()),
+      fetch("/api/cves").then((r) => r.json()),
+      fetch("/api/forums").then((r) => r.json()),
+      fetch("/api/categories").then((r) => r.json()),
+      fetch("/api/learn").then((r) => r.json()),
+    ]);
+
+    state.news = news
+      .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
+      .filter((i) => i && i.title)
+      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+    state.cves = Array.isArray(cves) ? cves : [];
+    state.forums = flattenForums(forums);
+    state.categories = categories || {};
+    state.learn = learn || { glossary: [], learningPaths: [] };
+
+    renderAll();
+  } catch (err) {
+    document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Event listeners
+// ---------------------------------------------------------------------------
 const searchInput = document.getElementById("search-input");
-searchToggle.addEventListener("click", () => {
-  searchbar.hidden = !searchbar.hidden;
-  if (!searchbar.hidden) searchInput.focus();
+document.getElementById("filter-source").addEventListener("change", (e) => { filter.source = e.target.value; renderBento(); renderCves(); renderForums(); });
+document.getElementById("filter-category").addEventListener("change", (e) => { filter.category = e.target.value; renderBento(); });
+document.getElementById("filter-severity").addEventListener("change", (e) => { filter.severity = e.target.value; renderCves(); });
+document.getElementById("filter-time").addEventListener("change", (e) => { filter.time = e.target.value; renderBento(); renderCves(); renderForums(); });
+document.getElementById("filter-reset").addEventListener("click", () => {
+  filter.source = filter.category = filter.severity = filter.time = "all";
+  searchQuery = "";
+  searchInput.value = "";
+  renderFilterBar();
+  renderBento(); renderCves(); renderForums(); renderLearn();
 });
+
 searchInput.addEventListener("input", () => {
   searchQuery = searchInput.value.trim().toLowerCase();
-  renderBento();
+  renderBento(); renderCves(); renderForums(); renderLearn();
+});
+
+// Drawer open/close
+const drawer = document.getElementById("drawer");
+const openDrawer = () => { drawer.classList.add("drawer--open"); drawer.setAttribute("aria-hidden", "false"); };
+const closeDrawer = () => { drawer.classList.remove("drawer--open"); drawer.setAttribute("aria-hidden", "true"); };
+document.getElementById("customize-toggle").addEventListener("click", openDrawer);
+document.getElementById("drawer-overlay").addEventListener("click", closeDrawer);
+document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+// Muted keywords
+const mutedInput = document.getElementById("muted-input");
+const addMutedKeyword = () => {
+  const v = mutedInput.value.trim().toLowerCase();
+  if (!v || settings.mutedKeywords.includes(v)) return;
+  settings.mutedKeywords.push(v);
+  mutedInput.value = "";
+  refresh();
+};
+document.getElementById("muted-add").addEventListener("click", addMutedKeyword);
+mutedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addMutedKeyword(); });
+
+// Reset to default
+document.getElementById("reset-default").addEventListener("click", () => {
+  settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  filter.source = filter.category = filter.severity = filter.time = "all";
+  searchQuery = "";
+  searchInput.value = "";
+  refresh();
 });
 
 // ---------------------------------------------------------------------------

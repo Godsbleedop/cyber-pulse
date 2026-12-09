@@ -186,6 +186,7 @@ async function getReddit() {
           link: `https://www.reddit.com${c.data.permalink}`,
           score: c.data.score,
           comments: c.data.num_comments,
+          date: new Date(c.data.created_utc * 1000).toISOString(),
         }))
       );
     }
@@ -216,6 +217,7 @@ async function getHackerNews() {
           link: i.url || `https://news.ycombinator.com/item?id=${i.id}`,
           score: i.score,
           comments: i.descendants || 0,
+          date: new Date(i.time * 1000).toISOString(),
         })),
       error: null,
     };
@@ -236,6 +238,7 @@ async function getLobsters() {
         link: p.url || `https://lobste.rs/s/${p.short_id}`,
         score: p.score,
         comments: p.comment_count,
+        date: p.created_at,
       })),
       error: null,
     };

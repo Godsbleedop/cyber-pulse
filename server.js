@@ -17,6 +17,7 @@ const cache = {
   news: { data: null, ttl: 10 * 60 * 1000, fetchedAt: 0 },     // 10 min
   cves: { data: null, ttl: 15 * 60 * 1000, fetchedAt: 0 },     // 15 min (GitHub rate limits)
   forums: { data: null, ttl: 10 * 60 * 1000, fetchedAt: 0 },   // 10 min
+  kev: { data: null, ttl: 60 * 60 * 1000, fetchedAt: 0 },      // 1 hour (KEV updates daily)
 };
 
 function isFresh(key) {
@@ -157,6 +158,37 @@ async function getCves() {
 
   cache.cves.data = items;
   cache.cves.fetchedAt = Date.now();
+  return items;
+}
+
+// ---------------------------------------------------------------------------
+// KEV — CISA Known Exploited Vulnerabilities (free JSON feed, no key).
+// ---------------------------------------------------------------------------
+const KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+
+async function getKev() {
+  if (isFresh("kev")) return cache.kev.data;
+
+  const data = await fetchJson(KEV_URL, {
+    headers: { "User-Agent": "cyber-pulse-personal-dashboard" },
+  });
+
+  const items = (data.vulnerabilities || [])
+    .sort((a, b) => new Date(b.dateAdded) - new Date(a.dateAdded))
+    .slice(0, 15)
+    .map((v) => ({
+      cve: v.cveID,
+      product: [v.vendorProject, v.product].filter(Boolean).join(" "),
+      name: v.vulnerabilityName,
+      description: v.shortDescription,
+      dateAdded: v.dateAdded,
+      dueDate: v.dueDate,
+      ransomware: v.knownRansomwareCampaignUse === "Known",
+      link: `https://nvd.nist.gov/vuln/detail/${v.cveID}`,
+    }));
+
+  cache.kev.data = items;
+  cache.kev.fetchedAt = Date.now();
   return items;
 }
 
@@ -317,6 +349,14 @@ app.get("/api/cves", async (req, res) => {
 app.get("/api/forums", async (req, res) => {
   try {
     res.json(await getForums());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/kev", async (req, res) => {
+  try {
+    res.json(await getKev());
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -56,12 +56,14 @@ const DEFAULT_SETTINGS = {
     bleepingcomputer: true, thehackernews: true, krebs: true,
     advisories: true, reddit: true, hackernews: true, lobsters: true,
   },
-  sections: { news: true, attacks: true, forums: true, learn: true },
-  widgetOrder: ["attacks", "forums", "learn"],
+  sections: { news: true, attacks: true, forums: true, learn: true, kev: true },
+  widgetOrder: ["attacks", "forums", "learn", "kev"],
   favoriteCategories: [],
   mutedKeywords: [],
   density: "comfortable",
 };
+
+const WIDGET_SECTIONS = ["attacks", "forums", "learn", "kev"];
 
 const SETTINGS_KEY = "cyberpulse-settings";
 
@@ -86,7 +88,9 @@ function timeAgo(iso) {
   if (h < 24) return `${h}h ago`;
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d ago`;
-  return `${Math.floor(d / 30)}mo ago`;
+  const mo = Math.floor(d / 30);
+  if (mo < 12) return `${mo}mo ago`;
+  return `${Math.floor(mo / 12)}y ago`;
 }
 
 function categoryColor(category) {
@@ -164,7 +168,7 @@ function markAllRead() {
 // ---------------------------------------------------------------------------
 // State + filters (transient, not persisted)
 // ---------------------------------------------------------------------------
-const state = { news: [], cves: [], forums: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
+const state = { news: [], cves: [], forums: [], kev: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
 const filter = { source: "all", category: "all", severity: "all", time: "all" };
 let searchQuery = "";
 let bookmarks = loadBookmarks();
@@ -374,17 +378,42 @@ function renderLearn() {
   wrap.appendChild(p);
 }
 
+function renderKev() {
+  const list = document.getElementById("kev-list");
+  list.innerHTML = "";
+  if (!state.kev.length) {
+    const li = document.createElement("li");
+    li.className = "status";
+    li.textContent = "No actively exploited vulnerabilities.";
+    list.appendChild(li);
+    return;
+  }
+  state.kev.slice(0, 8).forEach((k) => {
+    const li = document.createElement("li");
+    li.className = "cve";
+    const rw = k.ransomware ? `<span class="kev__ransom" title="Known ransomware use">Ransomware</span>` : "";
+    li.innerHTML = `
+      <span class="sev-dot sev-critical" title="Actively exploited"></span>
+      <div class="cve__body">
+        <a class="cve__title" href="${escapeHtml(k.link)}" target="_blank" rel="noopener"><strong>${escapeHtml(k.cve)}</strong> ${escapeHtml(k.name || k.product)}</a>
+        <div class="cve__meta">${escapeHtml(k.product)} · added ${timeAgo(k.dateAdded)}${rw}</div>
+      </div>`;
+    list.appendChild(li);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Settings application
 // ---------------------------------------------------------------------------
 function applySections() {
-  ["news", "attacks", "forums", "learn"].forEach((id) => {
+  ["news", "attacks", "forums", "learn", "kev"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.hidden = !settings.sections[id];
   });
   const sidebar = document.querySelector(".sidebar");
   if (sidebar) {
-    settings.widgetOrder.forEach((id) => {
+    const order = [...settings.widgetOrder, ...WIDGET_SECTIONS.filter((id) => !settings.widgetOrder.includes(id))];
+    order.forEach((id) => {
       const node = document.getElementById(id);
       if (node && node.parentElement === sidebar) sidebar.appendChild(node);
     });
@@ -493,6 +522,7 @@ function renderSectionList() {
     { id: "attacks", label: "Latest CVEs", draggable: true },
     { id: "forums", label: "Trending on Forums", draggable: true },
     { id: "learn", label: "Learn", draggable: true },
+    { id: "kev", label: "Actively Exploited", draggable: true },
   ];
   const ordered = sections.filter((s) => !s.draggable);
   settings.widgetOrder.forEach((id) => {
@@ -593,6 +623,7 @@ function refresh() {
   renderCves();
   renderForums();
   renderLearn();
+  renderKev();
   renderDrawer();
 }
 
@@ -605,6 +636,7 @@ function renderAll() {
   renderCves();
   renderForums();
   renderLearn();
+  renderKev();
   renderDrawer();
 }
 
@@ -613,10 +645,11 @@ function renderAll() {
 // ---------------------------------------------------------------------------
 async function load() {
   try {
-    const [news, cves, forums, categories, learn] = await Promise.all([
+    const [news, cves, forums, kev, categories, learn] = await Promise.all([
       fetch("/api/news").then((r) => r.json()),
       fetch("/api/cves").then((r) => r.json()),
       fetch("/api/forums").then((r) => r.json()),
+      fetch("/api/kev").then((r) => r.json()),
       fetch("/api/categories").then((r) => r.json()),
       fetch("/api/learn").then((r) => r.json()),
     ]);
@@ -628,6 +661,7 @@ async function load() {
 
     state.cves = Array.isArray(cves) ? cves : [];
     state.forums = flattenForums(forums);
+    state.kev = Array.isArray(kev) ? kev : [];
     state.categories = categories || {};
     state.learn = learn || { glossary: [], learningPaths: [] };
 

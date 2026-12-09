@@ -517,6 +517,20 @@ a { color: inherit; }
   overflow-wrap: anywhere;
 }
 
+.kev__ransom {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--severity-critical);
+  border: 1px solid var(--severity-critical);
+  border-radius: var(--radius-full);
+  padding: 0.05rem 0.4rem;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
 .forum {
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--rule);
@@ -875,7 +889,7 @@ a { color: inherit; }
     grid-template-columns: 1fr 1fr;
     gap: var(--space-5);
   }
-  .widget--learn { grid-column: 1 / -1; }
+  .widget--learn, .widget--kev { grid-column: 1 / -1; }
 }
 
 /* ------------------------------------------------------------------ desktop */

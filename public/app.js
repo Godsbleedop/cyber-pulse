@@ -831,6 +831,35 @@ document.getElementById("reset-default").addEventListener("click", () => {
   refresh();
 });
 
+// Keyboard shortcuts: "/" search, "t" theme, "g <key>" jump to section
+let gPressedAt = 0;
+const GOTO = { n: "news", a: "attacks", f: "forums", l: "learn", k: "kev" };
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  if (e.key === "/") {
+    e.preventDefault();
+    searchInput.focus();
+    return;
+  }
+  if (e.key.toLowerCase() === "t") {
+    e.preventDefault();
+    themeToggle.click();
+    return;
+  }
+  if (e.key.toLowerCase() === "g") {
+    gPressedAt = Date.now();
+    return;
+  }
+  const target = GOTO[e.key.toLowerCase()];
+  if (target && Date.now() - gPressedAt < 800) {
+    e.preventDefault();
+    document.getElementById(target).scrollIntoView({ behavior: "smooth" });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Scrollspy — highlight the active nav link (topbar + bottom tabbar)
 // ---------------------------------------------------------------------------

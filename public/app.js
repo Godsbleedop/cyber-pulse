@@ -430,6 +430,35 @@ function renderLearn() {
   wrap.appendChild(p);
 }
 
+function skeletonCard(cls) {
+  return `<div class="card skeleton-card ${cls}">
+    <div class="card__body">
+      <div class="skeleton skeleton--tag"></div>
+      <div class="skeleton skeleton--line"></div>
+      <div class="skeleton skeleton--line short"></div>
+      <div class="skeleton skeleton--meta"></div>
+    </div>
+  </div>`;
+}
+
+function skeletonCve(n) {
+  return Array.from({ length: n }, () =>
+    `<li class="cve"><span class="skeleton skeleton--dot"></span><div class="cve__body"><div class="skeleton skeleton--line"></div><div class="skeleton skeleton--meta" style="width:45%"></div></div></li>`
+  ).join("");
+}
+
+function showSkeletons() {
+  document.getElementById("bento").innerHTML =
+    skeletonCard("card--hero") +
+    skeletonCard("card--medium") + skeletonCard("card--medium") +
+    skeletonCard("card--small") + skeletonCard("card--small") + skeletonCard("card--small");
+  document.getElementById("cves").innerHTML = skeletonCve(4);
+  document.getElementById("forums").innerHTML = skeletonCve(3);
+  document.getElementById("kev-list").innerHTML = skeletonCve(3);
+  document.getElementById("learn").innerHTML =
+    `<div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div><div class="skeleton skeleton--line"></div>`;
+}
+
 function renderKev() {
   const list = document.getElementById("kev-list");
   list.innerHTML = "";
@@ -717,7 +746,9 @@ async function load() {
     lastUpdated.news = lastUpdated.cves = lastUpdated.forums = lastUpdated.kev = Date.now();
     renderAll();
   } catch (err) {
+    document.getElementById("bento").innerHTML = "";
     document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
+    ["cves", "forums", "kev-list", "learn"].forEach((id) => { document.getElementById(id).innerHTML = ""; });
   }
 }
 
@@ -820,4 +851,5 @@ if ("IntersectionObserver" in window) {
 }
 
 // ---------------------------------------------------------------------------
+showSkeletons();
 load();

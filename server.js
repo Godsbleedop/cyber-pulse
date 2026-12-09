@@ -85,6 +85,10 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function stripHtml(html) {
+  return String(html || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 // Precompile the keyword regexes once at startup.
 const CATEGORY_RULES = Object.entries(CATEGORIES).map(([category, keywords]) => ({
   category,
@@ -122,6 +126,7 @@ async function getNews(force = false) {
             link: item.link,
             date: item.isoDate || item.pubDate || null,
             category: categorize(item.title),
+            snippet: item.contentSnippet || stripHtml(item.content) || null,
           })),
         };
       } catch (err) {

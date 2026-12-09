@@ -444,6 +444,17 @@ a { color: inherit; }
 
 .card__dot { color: var(--rule-strong); }
 
+.card__snippet {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* card sizes */
 .card--hero .card__title { font-size: clamp(1.4rem, 2.6vw, 2rem); line-height: 1.18; }
 .card--medium .card__title { font-size: 1.15rem; }

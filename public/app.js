@@ -97,6 +97,17 @@ function categoryColor(category) {
   return CATEGORY_COLORS[category] || CATEGORY_COLORS["Other"];
 }
 
+function readingTime(snippet) {
+  if (!snippet) return "";
+  const words = snippet.trim().split(/\s+/).length;
+  return `${Math.max(1, Math.round(words / 220))} min read`;
+}
+
+function truncate(s, n) {
+  s = String(s || "").trim();
+  return s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
+}
+
 function status(text) {
   const p = document.createElement("p");
   p.className = "status";
@@ -344,14 +355,20 @@ function newsCard(item, cls) {
   const saved = isBookmarked(item.link);
   const time = timeAgo(item.date);
   const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
+  const read = readingTime(item.snippet);
+  const metaRead = read ? `<span class="card__dot">·</span><span class="card__time">${read}</span>` : "";
+  const showSnippet = item.snippet && (cls === "card--hero" || cls === "card--medium");
+  const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : "";
   e.innerHTML = `
     <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${saved ? "★" : "☆"}</button>
     <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
+      ${snippet}
       <div class="card__meta">
         <span class="card__source">${escapeHtml(item.source)}</span>
         ${metaTime}
+        ${metaRead}
       </div>
     </a>`;
   return e;

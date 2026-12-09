@@ -104,28 +104,50 @@
     <div class="layout">
       <div class="content">
         <section id="news" class="panel">
+          <div class="news-head">
+            <span class="updated" id="updated-news"></span>
+            <button class="refresh-btn" data-section="news" type="button" aria-label="Refresh news">↻</button>
+          </div>
           <div class="bento" id="bento"></div>
         </section>
       </div>
 
       <aside class="sidebar">
         <section id="attacks" class="widget">
-          <h2 class="widget__head">Latest CVEs</h2>
+          <div class="widget__head">
+            <h2>Latest CVEs</h2>
+            <div class="widget__actions">
+              <span class="updated" id="updated-cves"></span>
+              <button class="refresh-btn" data-section="cves" type="button" aria-label="Refresh CVEs">↻</button>
+            </div>
+          </div>
           <ul class="cve-list" id="cves"></ul>
         </section>
 
         <section id="forums" class="widget">
-          <h2 class="widget__head">Trending on Forums</h2>
+          <div class="widget__head">
+            <h2>Trending on Forums</h2>
+            <div class="widget__actions">
+              <span class="updated" id="updated-forums"></span>
+              <button class="refresh-btn" data-section="forums" type="button" aria-label="Refresh forums">↻</button>
+            </div>
+          </div>
           <ul class="forum-list" id="forums"></ul>
         </section>
 
         <section id="learn" class="widget widget--learn">
-          <h2 class="widget__head">Learn</h2>
+          <div class="widget__head"><h2>Learn</h2></div>
           <div id="learn"></div>
         </section>
 
         <section id="kev" class="widget widget--kev">
-          <h2 class="widget__head">Actively Exploited</h2>
+          <div class="widget__head">
+            <h2>Actively Exploited</h2>
+            <div class="widget__actions">
+              <span class="updated" id="updated-kev"></span>
+              <button class="refresh-btn" data-section="kev" type="button" aria-label="Refresh KEV">↻</button>
+            </div>
+          </div>
           <ul class="cve-list" id="kev-list"></ul>
         </section>
       </aside>

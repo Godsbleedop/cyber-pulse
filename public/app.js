@@ -279,6 +279,58 @@ function flattenForums(f) {
   return out;
 }
 
+function setNews(news) {
+  state.news = news
+    .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
+    .filter((i) => i && i.title)
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+}
+
+const lastUpdated = { news: 0, cves: 0, forums: 0, kev: 0 };
+
+async function refreshSection(section) {
+  const btn = document.querySelector(`.refresh-btn[data-section="${section}"]`);
+  if (btn) btn.classList.add("spinning");
+  try {
+    if (section === "news") {
+      const [news, cats] = await Promise.all([
+        fetch("/api/news?refresh=1").then((r) => r.json()),
+        fetch("/api/categories?refresh=1").then((r) => r.json()),
+      ]);
+      setNews(news);
+      state.categories = cats || {};
+      lastUpdated.news = Date.now();
+      renderFilterBar();
+    } else if (section === "cves") {
+      const cves = await fetch("/api/cves?refresh=1").then((r) => r.json());
+      state.cves = Array.isArray(cves) ? cves : [];
+      lastUpdated.cves = Date.now();
+    } else if (section === "forums") {
+      const forums = await fetch("/api/forums?refresh=1").then((r) => r.json());
+      state.forums = flattenForums(forums);
+      lastUpdated.forums = Date.now();
+    } else if (section === "kev") {
+      const kev = await fetch("/api/kev?refresh=1").then((r) => r.json());
+      state.kev = Array.isArray(kev) ? kev : [];
+      lastUpdated.kev = Date.now();
+    }
+    renderBento(); renderCves(); renderForums(); renderKev(); renderTicker();
+    updateUpdatedLabels();
+  } catch (err) {
+    console.error("Refresh failed:", err);
+  } finally {
+    if (btn) btn.classList.remove("spinning");
+  }
+}
+
+function updateUpdatedLabels() {
+  ["news", "cves", "forums", "kev"].forEach((section) => {
+    const node = document.getElementById("updated-" + section);
+    if (!node) return;
+    node.textContent = lastUpdated[section] ? "Updated " + timeAgo(new Date(lastUpdated[section]).toISOString()) : "";
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Renderers
 // ---------------------------------------------------------------------------
@@ -638,6 +690,7 @@ function renderAll() {
   renderLearn();
   renderKev();
   renderDrawer();
+  updateUpdatedLabels();
 }
 
 // ---------------------------------------------------------------------------
@@ -654,17 +707,14 @@ async function load() {
       fetch("/api/learn").then((r) => r.json()),
     ]);
 
-    state.news = news
-      .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
-      .filter((i) => i && i.title)
-      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-
+    setNews(news);
     state.cves = Array.isArray(cves) ? cves : [];
     state.forums = flattenForums(forums);
     state.kev = Array.isArray(kev) ? kev : [];
     state.categories = categories || {};
     state.learn = learn || { glossary: [], learningPaths: [] };
 
+    lastUpdated.news = lastUpdated.cves = lastUpdated.forums = lastUpdated.kev = Date.now();
     renderAll();
   } catch (err) {
     document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
@@ -710,6 +760,15 @@ document.getElementById("bento").addEventListener("click", (e) => {
   if (link) markRead(link.getAttribute("href"));
 });
 document.getElementById("mark-all-read").addEventListener("click", markAllRead);
+
+// Per-section manual refresh
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".refresh-btn");
+  if (btn) refreshSection(btn.dataset.section);
+});
+
+// Keep "Updated X ago" labels fresh
+setInterval(updateUpdatedLabels, 30000);
 
 // Drawer open/close
 const drawer = document.getElementById("drawer");

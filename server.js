@@ -108,8 +108,8 @@ const NEWS_FEEDS = [
   { name: "Krebs on Security", url: "https://krebsonsecurity.com/feed/" },
 ];
 
-async function getNews() {
-  if (isFresh("news")) return cache.news.data;
+async function getNews(force = false) {
+  if (!force && isFresh("news")) return cache.news.data;
 
   const results = await Promise.all(
     NEWS_FEEDS.map(async (feed) => {
@@ -139,8 +139,8 @@ async function getNews() {
 // CVEs — newly disclosed vulnerabilities from GitHub Security Advisories.
 // Free, no API key needed, returns clean JSON (rate limited to ~60/hr).
 // ---------------------------------------------------------------------------
-async function getCves() {
-  if (isFresh("cves")) return cache.cves.data;
+async function getCves(force = false) {
+  if (!force && isFresh("cves")) return cache.cves.data;
 
   const url = "https://api.github.com/advisories?per_page=20";
   const data = await fetchJson(url, {
@@ -166,8 +166,8 @@ async function getCves() {
 // ---------------------------------------------------------------------------
 const KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
-async function getKev() {
-  if (isFresh("kev")) return cache.kev.data;
+async function getKev(force = false) {
+  if (!force && isFresh("kev")) return cache.kev.data;
 
   const data = await fetchJson(KEV_URL, {
     headers: { "User-Agent": "cyber-pulse-personal-dashboard" },
@@ -279,8 +279,8 @@ async function getLobsters() {
   }
 }
 
-async function getForums() {
-  if (isFresh("forums")) return cache.forums.data;
+async function getForums(force = false) {
+  if (!force && isFresh("forums")) return cache.forums.data;
 
   const [reddit, hn, lobsters] = await Promise.all([
     getReddit(),
@@ -315,7 +315,7 @@ const LEARN_CONTENT = {
 // ---------------------------------------------------------------------------
 app.get("/api/news", async (req, res) => {
   try {
-    res.json(await getNews());
+    res.json(await getNews(!!req.query.refresh));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -324,7 +324,7 @@ app.get("/api/news", async (req, res) => {
 // Counts of stories per category (e.g. { "Ransomware": 5, "Other": 2 }).
 app.get("/api/categories", async (req, res) => {
   try {
-    const news = await getNews();
+    const news = await getNews(!!req.query.refresh);
     const counts = {};
     for (const source of news) {
       for (const item of source.items || []) {
@@ -340,7 +340,7 @@ app.get("/api/categories", async (req, res) => {
 
 app.get("/api/cves", async (req, res) => {
   try {
-    res.json(await getCves());
+    res.json(await getCves(!!req.query.refresh));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -348,7 +348,7 @@ app.get("/api/cves", async (req, res) => {
 
 app.get("/api/forums", async (req, res) => {
   try {
-    res.json(await getForums());
+    res.json(await getForums(!!req.query.refresh));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -356,7 +356,7 @@ app.get("/api/forums", async (req, res) => {
 
 app.get("/api/kev", async (req, res) => {
   try {
-    res.json(await getKev());
+    res.json(await getKev(!!req.query.refresh));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

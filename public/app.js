@@ -406,7 +406,7 @@ function renderCves() {
 }
 
 function renderForums() {
-  const list = document.getElementById("forums");
+  const list = document.getElementById("forums-list");
   list.innerHTML = "";
   visibleForums().slice(0, 7).forEach((p) => {
     const li = document.createElement("li");
@@ -419,7 +419,7 @@ function renderForums() {
 }
 
 function renderLearn() {
-  const wrap = document.getElementById("learn");
+  const wrap = document.getElementById("learn-list");
   wrap.innerHTML = "";
   const { glossary, learningPaths } = visibleLearn();
 
@@ -470,9 +470,9 @@ function showSkeletons() {
     skeletonCard("card--medium") + skeletonCard("card--medium") +
     skeletonCard("card--small") + skeletonCard("card--small") + skeletonCard("card--small");
   document.getElementById("cves").innerHTML = skeletonCve(4);
-  document.getElementById("forums").innerHTML = skeletonCve(3);
+  document.getElementById("forums-list").innerHTML = skeletonCve(3);
   document.getElementById("kev-list").innerHTML = skeletonCve(3);
-  document.getElementById("learn").innerHTML =
+  document.getElementById("learn-list").innerHTML =
     `<div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div><div class="skeleton skeleton--line"></div>`;
 }
 
@@ -765,7 +765,7 @@ async function load() {
   } catch (err) {
     document.getElementById("bento").innerHTML = "";
     document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
-    ["cves", "forums", "kev-list", "learn"].forEach((id) => { document.getElementById(id).innerHTML = ""; });
+    ["cves", "forums-list", "kev-list", "learn-list"].forEach((id) => { document.getElementById(id).innerHTML = ""; });
   }
 }
 

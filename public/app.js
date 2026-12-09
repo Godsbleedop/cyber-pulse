@@ -424,6 +424,20 @@ function renderSavedToggle() {
   if (btn) btn.setAttribute("aria-pressed", savedOnly ? "true" : "false");
 }
 
+function renderTicker() {
+  const ticker = document.getElementById("ticker");
+  const mover = document.getElementById("ticker-mover");
+  if (settings.sources.advisories === false) { ticker.hidden = true; return; }
+  let items = state.cves.filter((c) => (c.severity || "").toLowerCase() === "critical");
+  if (!items.length) items = state.cves.filter((c) => (c.severity || "").toLowerCase() === "high");
+  if (!items.length) { ticker.hidden = true; return; }
+  ticker.hidden = false;
+  const html = items.slice(0, 10).map((c) =>
+    `<a class="ticker__item" href="${escapeHtml(c.link)}" target="_blank" rel="noopener"><strong>${escapeHtml(c.cve || c.id)}</strong> ${escapeHtml(c.summary)}</a>`
+  ).join("");
+  mover.innerHTML = `<div class="ticker__group">${html}</div><div class="ticker__group" aria-hidden="true">${html}</div>`;
+}
+
 // ---------------------------------------------------------------------------
 // Drawer
 // ---------------------------------------------------------------------------
@@ -574,6 +588,7 @@ function refresh() {
   applySettings();
   renderFilterBar();
   renderSavedToggle();
+  renderTicker();
   renderBento();
   renderCves();
   renderForums();
@@ -585,6 +600,7 @@ function renderAll() {
   applySettings();
   renderFilterBar();
   renderSavedToggle();
+  renderTicker();
   renderBento();
   renderCves();
   renderForums();

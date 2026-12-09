@@ -285,6 +285,10 @@ a { color: inherit; }
 
 .card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
 
+.card--read { opacity: 0.55; }
+.card--read:hover { opacity: 0.85; }
+.card--read .card__title { color: var(--ink-soft); }
+
 .card--favorite {
   border-color: color-mix(in srgb, var(--cat-color, var(--accent)) 50%, var(--card-border));
 }

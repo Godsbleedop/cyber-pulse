@@ -142,6 +142,25 @@ function toggleBookmark(link) {
   renderSavedToggle();
 }
 
+function loadRead() {
+  try { return JSON.parse(localStorage.getItem("cyberpulse-read") || "[]"); } catch (e) { return []; }
+}
+function saveRead() {
+  try { localStorage.setItem("cyberpulse-read", JSON.stringify(read)); } catch (e) {}
+}
+function isRead(link) { return read.includes(link); }
+function markRead(link) {
+  if (!link || read.includes(link)) return;
+  read.push(link);
+  saveRead();
+  renderBento();
+}
+function markAllRead() {
+  state.news.forEach((i) => { if (!read.includes(i.link)) read.push(i.link); });
+  saveRead();
+  renderBento();
+}
+
 // ---------------------------------------------------------------------------
 // State + filters (transient, not persisted)
 // ---------------------------------------------------------------------------
@@ -150,6 +169,7 @@ const filter = { source: "all", category: "all", severity: "all", time: "all" };
 let searchQuery = "";
 let bookmarks = loadBookmarks();
 let savedOnly = false;
+let read = loadRead();
 
 // ---------------------------------------------------------------------------
 // Filtering helpers
@@ -264,6 +284,7 @@ function newsCard(item, cls) {
   e.dataset.category = item.category;
   const fav = isFavorite(item.category);
   if (fav) e.classList.add("card--favorite");
+  if (isRead(item.link)) e.classList.add("card--read");
   const saved = isBookmarked(item.link);
   const time = timeAgo(item.date);
   const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
@@ -629,11 +650,16 @@ document.getElementById("saved-toggle").addEventListener("click", () => {
 });
 document.getElementById("bento").addEventListener("click", (e) => {
   const btn = e.target.closest(".card__bookmark");
-  if (!btn) return;
-  e.preventDefault();
-  e.stopPropagation();
-  toggleBookmark(btn.dataset.link);
+  if (btn) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleBookmark(btn.dataset.link);
+    return;
+  }
+  const link = e.target.closest(".card__body");
+  if (link) markRead(link.getAttribute("href"));
 });
+document.getElementById("mark-all-read").addEventListener("click", markAllRead);
 
 // Drawer open/close
 const drawer = document.getElementById("drawer");

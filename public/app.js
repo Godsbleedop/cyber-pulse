@@ -1,6 +1,8 @@
-// CyberPulse frontend — fetch each section and render it in the editorial style.
+// CyberPulse frontend — magazine bento grid.
 
+// ---------------------------------------------------------------------------
 // Theme toggle — the initial theme is applied by the inline script in <head>.
+// ---------------------------------------------------------------------------
 const themeToggle = document.getElementById("theme-toggle");
 if (themeToggle) {
   const syncLabel = () => {
@@ -17,15 +19,45 @@ if (themeToggle) {
   });
 }
 
-// Fill in today's date in the masthead.
-const today = document.getElementById("today");
-if (today) {
-  today.textContent = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const ms = new Date(iso).getTime();
+  if (isNaN(ms)) return "";
+  const s = Math.max(1, Math.floor((Date.now() - ms) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return `${Math.floor(d / 30)}mo ago`;
+}
+
+function categorize(title) {
+  const t = String(title || "").toLowerCase();
+  const rules = [
+    ["Ransomware", /ransomware|lockbit|blackcat|encrypt/],
+    ["Vulnerability", /vulnerab|exploit|cve|zero.?day|flaw|patch/],
+    ["Data Breach", /breach|leak|stolen|exposed|data theft/],
+    ["Malware", /malware|trojan|backdoor|botnet|rootkit|spyware/],
+    ["Phishing", /phish|scam|social engineering|credential/],
+    ["Cloud", /cloud|aws|azure|gcp|kubernetes|container/],
+    ["AI & ML", /\bai\b|machine learning|llm|chatgpt|gpt|model/],
+    ["Supply Chain", /supply chain|dependency|npm|pypi|package/],
+    ["Government", /government|state|nation|espionage|apt|military/],
+  ];
+  for (const [cat, re] of rules) if (re.test(t)) return cat;
+  return "Security";
 }
 
 function status(text) {
@@ -35,130 +67,219 @@ function status(text) {
   return p;
 }
 
-function kicker(label) {
-  const div = document.createElement("div");
-  div.className = "kicker";
-  div.textContent = label;
-  return div;
-}
+// ---------------------------------------------------------------------------
+// State + filters
+// ---------------------------------------------------------------------------
+const state = { news: [], cves: [], forums: [], learn: { glossary: [], learningPaths: [] } };
+let categoryFilter = null;
+let searchQuery = "";
 
-function article(headlineHTML, metaHTML) {
-  const el = document.createElement("article");
-  el.className = "item";
-
-  const h = document.createElement("h3");
-  h.className = "headline";
-  h.innerHTML = headlineHTML;
-
-  el.appendChild(h);
-  if (metaHTML) {
-    const m = document.createElement("p");
-    m.className = "meta";
-    m.innerHTML = metaHTML;
-    el.appendChild(m);
-  }
-  return el;
-}
-
-function fmtDate(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+function filteredNews() {
+  return state.news.filter((i) => {
+    if (categoryFilter && i.category !== categoryFilter) return false;
+    if (searchQuery && !String(i.title).toLowerCase().includes(searchQuery)) return false;
+    return true;
   });
 }
 
-const render = {
-  // data: [{ source, items: [{title,link,date}] | error }]
-  news(el, data) {
-    data.forEach((source) => {
-      if (source.error) {
-        el.appendChild(status(`${source.source}: ${source.error}`));
-        return;
-      }
-      el.appendChild(kicker(source.source));
-      source.items.forEach((item) => {
-        el.appendChild(
-          article(
-            `<a href="${item.link}" target="_blank" rel="noopener">${item.title}</a>`,
-            `${fmtDate(item.date)}`
-          )
-        );
-      });
-    });
-  },
+function flattenForums(f) {
+  const out = [];
+  const labels = { reddit: "Reddit", hackernews: "Hacker News", lobsters: "Lobsters" };
+  for (const [key, group] of Object.entries(f || {})) {
+    if (!group || group.error || !group.items) continue;
+    group.items.forEach((p) => out.push({ ...p, platform: p.platform || labels[key] || key }));
+  }
+  out.sort((a, b) => (b.score || 0) - (a.score || 0));
+  return out;
+}
 
-  // data: [{ severity, summary, cve, id, published, link }]
-  cves(el, data) {
-    data.forEach((c) => {
-      const sev = (c.severity || "unknown").toLowerCase();
-      el.appendChild(
-        article(
-          `<span class="severity sev-${sev}"><span class="dot"></span>${c.severity || "Unknown"}</span><br>` +
-            `<a href="${c.link}" target="_blank" rel="noopener">${c.summary}</a>`,
-          `${c.cve || c.id}<span class="sep">·</span>${fmtDate(c.published)}`
-        )
-      );
-    });
-  },
-
-  // data: { reddit: {items,error}, hackernews: {items,error}, lobsters: {items,error} }
-  forums(el, data) {
-    const labels = { reddit: "Reddit", hackernews: "Hacker News", lobsters: "Lobsters" };
-    Object.entries(data).forEach(([key, group]) => {
-      if (group.error) {
-        el.appendChild(kicker(labels[key] || key));
-        el.appendChild(status(group.error));
-        return;
-      }
-      el.appendChild(kicker(labels[key] || key));
-      group.items.forEach((p) => {
-        const where = p.subreddit ? `${p.subreddit}<span class="sep">·</span>` : "";
-        el.appendChild(
-          article(
-            `<a href="${p.link}" target="_blank" rel="noopener">${p.title}</a>`,
-            `${where}${p.score} pts<span class="sep">·</span>${p.comments} comments`
-          )
-        );
-      });
-    });
-  },
-
-  // data: { glossary: [{term, definition}], learningPaths: [{title, url}] }
-  learn(el, data) {
-    el.appendChild(kicker("Glossary"));
-    data.glossary.forEach((g) => {
-      const item = article(`<span class="term">${g.term}</span>`);
-      const d = document.createElement("p");
-      d.className = "definition";
-      d.textContent = g.definition;
-      item.appendChild(d);
-      el.appendChild(item);
-    });
-
-    el.appendChild(kicker("Learning paths"));
-    data.learningPaths.forEach((l) => {
-      el.appendChild(
-        article(`<a href="${l.url}" target="_blank" rel="noopener">${l.title}</a>`)
-      );
-    });
-  },
-};
-
-async function renderSection(el) {
-  const src = el.dataset.src;
-  el.appendChild(status("Loading…"));
+// ---------------------------------------------------------------------------
+// Load data
+// ---------------------------------------------------------------------------
+async function load() {
   try {
-    const res = await fetch(`/api/${src}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    el.innerHTML = "";
-    render[src](el, data);
+    const [news, cves, forums, learn] = await Promise.all([
+      fetch("/api/news").then((r) => r.json()),
+      fetch("/api/cves").then((r) => r.json()),
+      fetch("/api/forums").then((r) => r.json()),
+      fetch("/api/learn").then((r) => r.json()),
+    ]);
+
+    state.news = news
+      .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
+      .filter((i) => i && i.title)
+      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+      .map((i) => ({ ...i, category: categorize(i.title) }));
+
+    state.cves = Array.isArray(cves) ? cves : [];
+    state.forums = flattenForums(forums);
+    state.learn = learn;
+
+    renderAll();
   } catch (err) {
-    el.innerHTML = "";
-    el.appendChild(status(`Error loading: ${err.message}`));
+    document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
   }
 }
 
-document.querySelectorAll(".feed").forEach(renderSection);
+// ---------------------------------------------------------------------------
+// Renderers
+// ---------------------------------------------------------------------------
+function renderChips() {
+  const chips = document.getElementById("chips");
+  chips.innerHTML = "";
+  const cats = [...new Set(state.news.map((i) => i.category))].sort();
+
+  const makeChip = (label, value) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (categoryFilter === value ? " chip--active" : "");
+    b.textContent = label;
+    b.addEventListener("click", () => setCategoryFilter(value));
+    return b;
+  };
+
+  chips.appendChild(makeChip("All", null));
+  cats.forEach((c) => chips.appendChild(makeChip(c, c)));
+}
+
+function setCategoryFilter(cat) {
+  categoryFilter = cat;
+  renderChips();
+  renderBento();
+}
+
+function newsCard(item, cls) {
+  const e = document.createElement("article");
+  e.className = "card " + cls;
+  e.dataset.category = item.category;
+  const time = timeAgo(item.date);
+  const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
+  e.innerHTML = `
+    <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
+      <span class="card__tag">${escapeHtml(item.category)}</span>
+      <h3 class="card__title">${escapeHtml(item.title)}</h3>
+      <div class="card__meta">
+        <span class="card__source">${escapeHtml(item.source)}</span>
+        ${metaTime}
+      </div>
+    </a>`;
+  return e;
+}
+
+function renderBento() {
+  const bento = document.getElementById("bento");
+  bento.innerHTML = "";
+  const items = filteredNews();
+  if (!items.length) {
+    bento.appendChild(status("No stories match."));
+    return;
+  }
+  items.forEach((item, i) => {
+    const cls = i === 0 ? "card--hero" : i <= 2 ? "card--medium" : "card--small";
+    bento.appendChild(newsCard(item, cls));
+  });
+}
+
+function renderCves() {
+  const list = document.getElementById("cves");
+  list.innerHTML = "";
+  state.cves.slice(0, 8).forEach((cve) => {
+    const sev = (cve.severity || "unknown").toLowerCase();
+    const li = document.createElement("li");
+    li.className = "cve";
+    li.innerHTML = `
+      <span class="sev-dot sev-${sev}" title="${cve.severity || "unknown"}"></span>
+      <div class="cve__body">
+        <a class="cve__title" href="${escapeHtml(cve.link)}" target="_blank" rel="noopener">${escapeHtml(cve.summary)}</a>
+        <div class="cve__meta">${escapeHtml(cve.cve || cve.id)} · ${timeAgo(cve.published)}</div>
+      </div>`;
+    list.appendChild(li);
+  });
+}
+
+function renderForums() {
+  const list = document.getElementById("forums");
+  list.innerHTML = "";
+  state.forums.slice(0, 7).forEach((p) => {
+    const li = document.createElement("li");
+    li.className = "forum";
+    li.innerHTML = `
+      <a class="forum__title" href="${escapeHtml(p.link)}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>
+      <div class="forum__meta">${p.score} pts · ${p.comments} comments · ${escapeHtml(p.platform)}</div>`;
+    list.appendChild(li);
+  });
+}
+
+function renderLearn() {
+  const wrap = document.getElementById("learn");
+  wrap.innerHTML = "";
+  const { glossary, learningPaths } = state.learn;
+
+  const g = document.createElement("div");
+  g.className = "glossary";
+  glossary.forEach((x) => {
+    const d = document.createElement("div");
+    d.className = "term";
+    d.innerHTML = `<strong>${escapeHtml(x.term)}</strong> — ${escapeHtml(x.definition)}`;
+    g.appendChild(d);
+  });
+  wrap.appendChild(g);
+
+  const p = document.createElement("div");
+  p.className = "paths";
+  learningPaths.forEach((x) => {
+    const a = document.createElement("a");
+    a.className = "path";
+    a.href = x.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = x.title;
+    p.appendChild(a);
+  });
+  wrap.appendChild(p);
+}
+
+function renderAll() {
+  renderChips();
+  renderBento();
+  renderCves();
+  renderForums();
+  renderLearn();
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+const searchToggle = document.getElementById("search-toggle");
+const searchbar = document.getElementById("searchbar");
+const searchInput = document.getElementById("search-input");
+searchToggle.addEventListener("click", () => {
+  searchbar.hidden = !searchbar.hidden;
+  if (!searchbar.hidden) searchInput.focus();
+});
+searchInput.addEventListener("input", () => {
+  searchQuery = searchInput.value.trim().toLowerCase();
+  renderBento();
+});
+
+// ---------------------------------------------------------------------------
+// Scrollspy — highlight the active nav link (topbar + bottom tabbar)
+// ---------------------------------------------------------------------------
+const sections = ["news", "attacks", "forums", "learn"]
+  .map((id) => document.getElementById(id))
+  .filter(Boolean);
+const navLinks = document.querySelectorAll(".topnav a, .tabbar a");
+if ("IntersectionObserver" in window) {
+  const spy = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) {
+        const id = en.target.id;
+        navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
+      }
+    });
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  sections.forEach((s) => spy.observe(s));
+}
+
+// ---------------------------------------------------------------------------
+load();

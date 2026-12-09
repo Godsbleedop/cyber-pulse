@@ -43,21 +43,21 @@ function timeAgo(iso) {
   return `${Math.floor(d / 30)}mo ago`;
 }
 
-function categorize(title) {
-  const t = String(title || "").toLowerCase();
-  const rules = [
-    ["Ransomware", /ransomware|lockbit|blackcat|encrypt/],
-    ["Vulnerability", /vulnerab|exploit|cve|zero.?day|flaw|patch/],
-    ["Data Breach", /breach|leak|stolen|exposed|data theft/],
-    ["Malware", /malware|trojan|backdoor|botnet|rootkit|spyware/],
-    ["Phishing", /phish|scam|social engineering|credential/],
-    ["Cloud", /cloud|aws|azure|gcp|kubernetes|container/],
-    ["AI & ML", /\bai\b|machine learning|llm|chatgpt|gpt|model/],
-    ["Supply Chain", /supply chain|dependency|npm|pypi|package/],
-    ["Government", /government|state|nation|espionage|apt|military/],
-  ];
-  for (const [cat, re] of rules) if (re.test(t)) return cat;
-  return "Security";
+// Per-category label color (frontend concern). Falls back to "Other".
+const CATEGORY_COLORS = {
+  "Ransomware": "#ef4444",
+  "Vulnerabilities/Zero-days": "#f59e0b",
+  "Data Breaches": "#f97316",
+  "Malware": "#a855f7",
+  "Phishing/Social Engineering": "#06b6d4",
+  "Cloud & Supply Chain": "#3b82f6",
+  "AI & Security": "#14b8a6",
+  "Policy & Law": "#22c55e",
+  "Other": "#9ca3af",
+};
+
+function categoryColor(category) {
+  return CATEGORY_COLORS[category] || CATEGORY_COLORS["Other"];
 }
 
 function status(text) {
@@ -70,7 +70,7 @@ function status(text) {
 // ---------------------------------------------------------------------------
 // State + filters
 // ---------------------------------------------------------------------------
-const state = { news: [], cves: [], forums: [], learn: { glossary: [], learningPaths: [] } };
+const state = { news: [], cves: [], forums: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
 let categoryFilter = null;
 let searchQuery = "";
 
@@ -98,21 +98,22 @@ function flattenForums(f) {
 // ---------------------------------------------------------------------------
 async function load() {
   try {
-    const [news, cves, forums, learn] = await Promise.all([
+    const [news, cves, forums, categories, learn] = await Promise.all([
       fetch("/api/news").then((r) => r.json()),
       fetch("/api/cves").then((r) => r.json()),
       fetch("/api/forums").then((r) => r.json()),
+      fetch("/api/categories").then((r) => r.json()),
       fetch("/api/learn").then((r) => r.json()),
     ]);
 
     state.news = news
       .flatMap((src) => (src.items || []).map((item) => ({ ...item, source: src.source })))
       .filter((i) => i && i.title)
-      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
-      .map((i) => ({ ...i, category: categorize(i.title) }));
+      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
     state.cves = Array.isArray(cves) ? cves : [];
     state.forums = flattenForums(forums);
+    state.categories = categories || {};
     state.learn = learn;
 
     renderAll();
@@ -127,19 +128,26 @@ async function load() {
 function renderChips() {
   const chips = document.getElementById("chips");
   chips.innerHTML = "";
-  const cats = [...new Set(state.news.map((i) => i.category))].sort();
 
-  const makeChip = (label, value) => {
+  const makeChip = (label, value, count) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip" + (categoryFilter === value ? " chip--active" : "");
     b.textContent = label;
+    if (count != null) {
+      const s = document.createElement("span");
+      s.className = "chip__count";
+      s.textContent = count;
+      b.appendChild(s);
+    }
     b.addEventListener("click", () => setCategoryFilter(value));
     return b;
   };
 
-  chips.appendChild(makeChip("All", null));
-  cats.forEach((c) => chips.appendChild(makeChip(c, c)));
+  chips.appendChild(makeChip("All", null, state.news.length));
+
+  const entries = Object.entries(state.categories).sort((a, b) => b[1] - a[1]);
+  entries.forEach(([cat, count]) => chips.appendChild(makeChip(cat, cat, count)));
 }
 
 function setCategoryFilter(cat) {
@@ -156,7 +164,7 @@ function newsCard(item, cls) {
   const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
   e.innerHTML = `
     <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
-      <span class="card__tag">${escapeHtml(item.category)}</span>
+      <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
       <div class="card__meta">
         <span class="card__source">${escapeHtml(item.source)}</span>

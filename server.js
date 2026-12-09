@@ -38,6 +38,67 @@ async function fetchJson(url, options = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Keyword-based auto-tagging.
+// CATEGORIES maps a category to a list of keywords. Order matters: the first
+// category whose keyword matches wins, so every story gets exactly one primary
+// category. Edit the keyword lists below to tune the tagging.
+// ---------------------------------------------------------------------------
+const CATEGORIES = {
+  "Ransomware": [
+    "ransomware", "ransom", "lockbit", "blackcat", "alphv", "clop", "encryptor", "extortion",
+  ],
+  "Vulnerabilities/Zero-days": [
+    "vulnerability", "vulnerabilities", "zero-day", "zero day", "exploit", "exploited",
+    "cve", "flaw", "unpatched", "patch", "proof of concept", "poc",
+  ],
+  "Data Breaches": [
+    "breach", "data leak", "leak", "leaked", "data theft", "stolen data",
+    "exfiltrated", "exposed database", "compromised",
+  ],
+  "Malware": [
+    "malware", "trojan", "backdoor", "botnet", "rootkit", "spyware", "keylogger",
+    "stealer", "infostealer", "remote access trojan", "rat",
+  ],
+  "Phishing/Social Engineering": [
+    "phishing", "social engineering", "smishing", "vishing", "scam",
+    "business email compromise", "credential theft",
+  ],
+  "Cloud & Supply Chain": [
+    "cloud", "aws", "azure", "gcp", "kubernetes", "docker", "container",
+    "supply chain", "supply-chain", "dependency", "npm", "pypi", "package registry",
+  ],
+  "AI & Security": [
+    "artificial intelligence", "machine learning", "large language model", "llm",
+    "chatgpt", "gpt", "copilot", "deepfake", "prompt injection", "ai",
+  ],
+  "Policy & Law": [
+    "government", "regulation", "policy", "legislation", "lawsuit", "court",
+    "gdpr", "ftc", "fcc", "securities and exchange commission", "ban",
+    "executive order", "congress", "senate", "privacy law",
+  ],
+};
+
+const DEFAULT_CATEGORY = "Other";
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Precompile the keyword regexes once at startup.
+const CATEGORY_RULES = Object.entries(CATEGORIES).map(([category, keywords]) => ({
+  category,
+  regexes: keywords.map((kw) => new RegExp(`\\b${escapeRegex(kw)}\\b`)),
+}));
+
+function categorize(title) {
+  const t = String(title || "").toLowerCase();
+  for (const { category, regexes } of CATEGORY_RULES) {
+    if (regexes.some((re) => re.test(t))) return category;
+  }
+  return DEFAULT_CATEGORY;
+}
+
+// ---------------------------------------------------------------------------
 // NEWS — pull headlines from a few security news RSS feeds
 // ---------------------------------------------------------------------------
 const NEWS_FEEDS = [
@@ -59,6 +120,7 @@ async function getNews() {
             title: item.title,
             link: item.link,
             date: item.isoDate || item.pubDate || null,
+            category: categorize(item.title),
           })),
         };
       } catch (err) {
@@ -219,6 +281,23 @@ const LEARN_CONTENT = {
 app.get("/api/news", async (req, res) => {
   try {
     res.json(await getNews());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Counts of stories per category (e.g. { "Ransomware": 5, "Other": 2 }).
+app.get("/api/categories", async (req, res) => {
+  try {
+    const news = await getNews();
+    const counts = {};
+    for (const source of news) {
+      for (const item of source.items || []) {
+        const c = item.category || DEFAULT_CATEGORY;
+        counts[c] = (counts[c] || 0) + 1;
+      }
+    }
+    res.json(counts);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

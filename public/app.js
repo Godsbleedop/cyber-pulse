@@ -1,5 +1,22 @@
 // CyberPulse frontend — fetch each section and render it in the editorial style.
 
+// Theme toggle — the initial theme is applied by the inline script in <head>.
+const themeToggle = document.getElementById("theme-toggle");
+if (themeToggle) {
+  const syncLabel = () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  };
+  syncLabel();
+  themeToggle.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    syncLabel();
+  });
+}
+
 // Fill in today's date in the masthead.
 const today = document.getElementById("today");
 if (today) {

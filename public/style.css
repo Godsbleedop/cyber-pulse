@@ -1,27 +1,69 @@
 /* ---------------------------------------------------------------------------
    CyberPulse — Editorial / Newspaper theme
+   Themeable design system: colors, fonts, spacing, and radii live as CSS
+   variables. Light = newsprint cream (default). Dark = near-black, applied
+   via [data-theme="dark"] on <html>.
    Fonts: Playfair Display (headlines), Inter (body), IBM Plex Mono (technical)
 --------------------------------------------------------------------------- */
 
 :root {
-  --paper: #f7f2e9;        /* warm newsprint */
-  --paper-2: #efe7d8;      /* slightly deeper cream for kickers/panels */
-  --ink: #1b1813;          /* near-black warm ink */
-  --ink-soft: #423d34;
-  --muted: #8a8274;        /* gray-brown for meta/date */
-  --accent: #a6192e;       /* masthead red */
-  --accent-soft: #c23a4d;
-  --rule: #d9cfbd;         /* hairline */
-  --rule-strong: #b9ad96;
+  color-scheme: light;
 
-  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", "SF Mono", monospace;
+  /* Color — light (newsprint) */
+  --paper: #f7f2e9;         /* warm newsprint background */
+  --paper-2: #efe7d8;       /* elevated surface */
+  --ink: #1b1813;           /* near-black warm ink */
+  --ink-soft: #423d34;      /* secondary text */
+  --muted: #8a8274;         /* meta/date */
+  --accent: #a6192e;        /* masthead red */
+  --accent-soft: #c23a4d;
+  --rule: #d9cfbd;          /* hairline */
+  --rule-strong: #b9ad96;
 
   --severity-critical: #a6192e;
   --severity-high: #c2410c;
   --severity-moderate: #a16207;
   --severity-low: #15803d;
+
+  /* Typography */
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", monospace;
+
+  /* Spacing — 8-point scale */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+  --space-9: 3rem;
+
+  /* Radius */
+  --radius-full: 999px;
+  --radius-round: 50%;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #14110e;         /* warm near-black background */
+  --paper-2: #1e1a15;       /* elevated surface */
+  --ink: #ece7dc;           /* warm off-white */
+  --ink-soft: #b8b0a2;
+  --muted: #9a9185;
+  --accent: #e86878;        /* brighter red for contrast on dark */
+  --accent-soft: #f0919e;
+  --rule: #2b2620;
+  --rule-strong: #3d362d;
+
+  --severity-critical: #f87171;
+  --severity-high: #fb923c;
+  --severity-moderate: #fbbf24;
+  --severity-low: #4ade80;
 }
 
 * { box-sizing: border-box; }
@@ -41,7 +83,7 @@ body {
 /* ------------------------------------------------------------------ masthead */
 .masthead {
   text-align: center;
-  padding: 1.25rem 1rem 0;
+  padding: var(--space-5) var(--space-4) 0;
   max-width: 960px;
   margin: 0 auto;
 }
@@ -49,14 +91,20 @@ body {
 .masthead__topline {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   border-bottom: 1px solid var(--rule);
-  padding-bottom: 0.6rem;
+  padding-bottom: var(--space-2);
+}
+
+.topline__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .nameplate {
@@ -64,7 +112,7 @@ body {
   font-weight: 900;
   font-size: clamp(2.6rem, 8vw, 4.5rem);
   letter-spacing: 0.01em;
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   line-height: 1;
 }
 
@@ -73,8 +121,38 @@ body {
   font-style: italic;
   font-size: 1rem;
   color: var(--ink-soft);
-  margin: 0.35rem 0 0.75rem;
+  margin: var(--space-1) 0 var(--space-3);
 }
+
+/* theme toggle (sun/moon) */
+.theme-toggle {
+  background: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-full);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem;
+  line-height: 0;
+}
+
+.theme-toggle:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.theme-toggle .icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.icon-moon { display: block; }
+.icon-sun { display: none; }
+[data-theme="dark"] .icon-moon { display: none; }
+[data-theme="dark"] .icon-sun { display: block; }
 
 /* classic newspaper double-rule under the masthead */
 .masthead__rule {
@@ -87,8 +165,8 @@ body {
 .sections {
   display: flex;
   justify-content: center;
-  gap: 2rem;
-  padding: 0.75rem 1rem;
+  gap: var(--space-7);
+  padding: var(--space-3) var(--space-4);
   max-width: 960px;
   margin: 0 auto;
   border-bottom: 1px solid var(--rule-strong);
@@ -102,7 +180,7 @@ body {
   text-transform: uppercase;
   color: var(--ink);
   text-decoration: none;
-  padding: 0.2rem 0;
+  padding: var(--space-1) 0;
   border-bottom: 2px solid transparent;
 }
 
@@ -115,10 +193,10 @@ body {
 main {
   max-width: 960px;
   margin: 0 auto;
-  padding: 1rem 1rem 3rem;
+  padding: var(--space-4) var(--space-4) var(--space-9);
 }
 
-section { margin: 2.5rem 0; }
+section { margin: var(--space-8) 0; }
 
 .section-head {
   font-family: var(--font-sans);
@@ -127,20 +205,26 @@ section { margin: 2.5rem 0; }
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
-  margin: 0 0 0.75rem;
-  padding-bottom: 0.4rem;
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-1);
   border-bottom: 2px solid var(--ink);
   display: flex;
   align-items: baseline;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 /* --------------------------------------------------------------- news grid */
 .feed--grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: 2.5rem;
+  column-gap: var(--space-8);
   row-gap: 0;
+}
+
+/* Kickers span the full grid width so a source label never occupies a single
+   column cell (which previously left a gap and misaligned the articles). */
+.feed--grid .kicker {
+  grid-column: 1 / -1;
 }
 
 /* a "kicker" label above a group of items (e.g. a news source) */
@@ -150,14 +234,14 @@ section { margin: 2.5rem 0; }
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent);
-  margin: 1.4rem 0 0.5rem;
-  padding-bottom: 0.3rem;
+  margin: var(--space-6) 0 var(--space-2);
+  padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--rule-strong);
 }
 
 /* ------------------------------------------------------------------ article */
 .item {
-  padding: 0.85rem 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -182,28 +266,28 @@ section { margin: 2.5rem 0; }
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0.3rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
-.meta .sep { color: var(--rule-strong); margin: 0 0.4rem; }
+.meta .sep { color: var(--rule-strong); margin: 0 var(--space-1); }
 
 /* severity — a small colored dot + mono label */
 .severity {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-1);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 500;
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--space-1);
 }
 
 .severity .dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   display: inline-block;
 }
 
@@ -226,7 +310,7 @@ section { margin: 2.5rem 0; }
 .definition {
   font-size: 0.92rem;
   color: var(--ink-soft);
-  margin: 0.15rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 /* ------------------------------------------------------------------ loading */
@@ -241,7 +325,7 @@ section { margin: 2.5rem 0; }
 .colophon {
   max-width: 960px;
   margin: 0 auto;
-  padding: 1rem 1rem 3rem;
+  padding: var(--space-4) var(--space-4) var(--space-9);
   border-top: 1px solid var(--rule-strong);
   text-align: center;
   font-family: var(--font-mono);
@@ -254,7 +338,7 @@ section { margin: 2.5rem 0; }
 /* -------------------------------------------------------------- responsive */
 @media (max-width: 640px) {
   .feed--grid { grid-template-columns: 1fr; }
-  .sections { gap: 1.1rem; }
-  .masthead__topline { flex-direction: column; gap: 0.15rem; }
+  .sections { gap: var(--space-4); }
+  .masthead__topline { flex-direction: column; gap: var(--space-1); }
   .headline { font-size: 1.05rem; }
 }

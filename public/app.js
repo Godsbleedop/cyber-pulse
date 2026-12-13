@@ -1271,3 +1271,115 @@ updateActiveNav();
 // ---------------------------------------------------------------------------
 showSkeletons();
 load();
+
+// Anime.js ticker scrolling animation — replaces the CSS marquee
+// Only runs when the ticker is visible and not paused
+function initTickerAnimation() {
+  const ticker = document.getElementById("ticker");
+  const mover = document.getElementById("ticker-mover");
+  const toggle = document.getElementById("ticker-toggle");
+
+  if (!ticker || !mover || !toggle) return;
+
+  // Build ticker items from the DOM
+  const items = mover.querySelectorAll(".ticker__item");
+  if (!items.length) return;
+
+  // Position items horizontally with some spacing
+  let totalWidth = 0;
+  items.forEach((item, i) => {
+    item.style.width = `${item.getBoundingClientRect().width + 20}px`;
+    totalWidth += item.getBoundingClientRect().width + 20;
+  });
+
+  // If only one item or total width fits, don't animate
+  if (items.length <= 1 || totalWidth < mover.parentNode.clientWidth) return;
+
+  // Anime.js ticker scroll
+  const tickerAnimation = anime.timeline({
+    loop: true,
+    direction: "alternate",
+    easing: "linear"
+  });
+
+  tickerAnimation
+    .add({
+      targets: `.ticker__group .ticker__item`,
+      translateX: [
+        { value: 0, easing: "linear" },
+        { value: -totalWidth, easing: "linear" }
+      ],
+      duration: 20000, // 20s per full cycle
+      elasticity: 0.6
+    })
+    .add({
+      targets: `.ticker__toggle`,
+      opacity: [0, 1],
+      easing: "easeOutQuad",
+      offset: "-=1s"
+    });
+
+  // Pause on hover/focus, resume when leaving
+  mover.parentNode.addEventListener("mouseleave", () => {
+    tickerAnimation.play();
+  });
+  mover.parentNode.addEventListener("focusleave", () => {
+    tickerAnimation.play();
+  });
+
+  // Initial pause
+  tickerAnimation.pause();
+}
+
+// Initialize ticker animation when DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initTickerAnimation);
+} else {
+  initTickerAnimation();
+}
+
+// Simple on-hover scale animation for icon buttons
+document.querySelectorAll(".icon-btn").forEach((btn) => {
+  btn.addEventListener("mouseenter", () => {
+    anime({
+      targets: btn,
+      scale: 1.05,
+      duration: 150,
+      easing: "easeOutQuad"
+    });
+  });
+  btn.addEventListener("mouseleave", () => {
+    anime({
+      targets: btn,
+      scale: 1,
+      duration: 150,
+      easing: "easeOutQuad"
+    });
+  });
+});
+
+// Simple fade-in up animation for cards on load
+anime({
+  targets: ".card:not(.card--hero):not(.card--read)",
+  translateY: [20, 0],
+  opacity: [0, 1],
+  duration: 600,
+  easing: "easeOutQuad",
+  delay: (el, i) => i * 50,
+  offset: 0.3
+});
+
+// Button press ripple effect (if meaningful)
+document.querySelectorAll(".icon-btn:not(.theme-toggle)").forEach((btn) => {
+  btn.addEventListener("mousedown", (e) => {
+    const rect = btn.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    anime({
+      targets: btn,
+      borderRadius: [0, 0.5 * Math.min(rect.width, rect.height)],
+      duration: 200,
+      easing: "easeInOutQuad"
+    });
+  });
+});

@@ -1539,5 +1539,5 @@ body.drawer-open { overflow: hidden; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .ticker__mover { animation: none; }
+  .ticker__mover { /* animation removed, using Anime JS instead */ }
 }

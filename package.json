@@ -11,6 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "animejs": "^5.0.1",
     "express": "^5.3.0",
     "rss-parser": "^3.13.0"
   }

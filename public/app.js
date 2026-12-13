@@ -1292,8 +1292,9 @@ function initTickerAnimation() {
     totalWidth += item.getBoundingClientRect().width + 20;
   });
 
-  // If only one item or total width fits, don't animate
-  if (items.length <= 1 || totalWidth < mover.parentNode.clientWidth) return;
+  // If only one item or total width fits, or parent is gone, don't animate
+  var parent = mover.parentNode;
+  if (!parent || items.length <= 1 || totalWidth < parent.clientWidth) return;
 
   // Anime.js ticker scroll
   const tickerAnimation = anime.timeline({

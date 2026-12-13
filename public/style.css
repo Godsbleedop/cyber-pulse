@@ -1034,6 +1034,52 @@ body[data-view="learn"] #filter-severity { display: none; }
 
 /* learn widget */
 .glossary { margin-bottom: var(--space-4); }
+
+/* --- tap-to-explain glossary --- */
+.glossary-term {
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 0.25rem;
+  cursor: help;
+  color: var(--accent);
+  transition: text-decoration-color 0.15s ease;
+}
+.glossary-term:hover { text-decoration-color: var(--accent-soft); }
+.glossary-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Popup / tooltip for glossary terms */
+.term-popup {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--paper);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.75rem;
+  color: var(--ink);
+  max-width: 280px;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  box-shadow: var(--shadow);
+}
+.term-popup.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.term-popup .term-name {
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: var(--space-1);
+  display: block;
+}
+.term-popup .term-def {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
 .term {
   font-size: 0.88rem;
   padding: var(--space-2) 0;

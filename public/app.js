@@ -1386,3 +1386,167 @@ document.querySelectorAll(".icon-btn:not(.theme-toggle)").forEach((btn) => {
     });
   });
 });
+
+// --- tap-to-explain glossary ---
+let glossary = {};
+let termUnderlines = new Set();
+
+function loadGlossary() {
+  fetch("glossary.json")
+    .then((res) => res.json())
+    .then((data) => { glossary = data.terms; })
+    .catch((e) => console.error("Failed to load glossary:", e));
+}
+
+function highlightTerms(textNode) {
+  if (!textNode || textNode.length < 3) return;
+
+  const originalText = textNode.data;
+  const lower = originalText.toLowerCase();
+
+  // Find all term matches
+  const matches = [];
+  for (const term of Object.keys(glossary)) {
+    const termLower = term.toLowerCase();
+    if (termLower && lower.includes(termLower)) {
+      // Find all occurrence positions
+      let pos = 0;
+      while (pos < originalText.length) {
+        const index = lower.indexOf(termLower, pos);
+        if (index === -1) break;
+        matches.push({
+          term,
+          start: index,
+          end: index + term.length,
+          original: originalText.substring(index, index + term.length),
+        });
+        pos = index + 1;
+      }
+    }
+  }
+
+  // Remove old underlines first
+  termUnderlines.forEach((el) => el.remove());
+  termUnderlines = [];
+
+  // Sort matches by start position, then by length descending (longest first)
+  matches.sort((a, b) => b.start - a.start || b.end - a.end);
+
+  // Apply underlines, avoiding overlaps
+  const usedRanges = [];
+  matches.forEach((m) => {
+    const start = m.start;
+    const end = m.end;
+    const isOverlapping = usedRanges.some((r) => {
+      return !(end <= r.start || start >= r.end);
+    });
+    if (!isOverlapping) {
+      const span = document.createElement("span");
+      span.className = "glossary-term";
+      span.title = `${m.term}: ${glossary[m.term].definition}`;
+      span.dataset.term = m.term;
+      // Replace the text with span wrapping
+      const textBefore = originalText.substring(0, start);
+      const textMatch = originalText.substring(start, end);
+      const textAfter = originalText.substring(end);
+
+      // Clear and re-append
+      textNode.parentNode.replaceChild(
+        document.createTextNode(textBefore + " "),
+        textNode
+      );
+      const spanNode = document.createElement("span");
+      spanNode.className = "glossary-term";
+      spanNode.dataset.term = m.term;
+      spanNode.title = `${m.term}: ${glossary[m.term].definition}`;
+      spanNode.textContent = m.original;
+      textNode.parentNode.replaceChild(spanNode, document.createTextNode(textMatch));
+      textNode.parentNode.replaceChild(
+        document.createTextNode(" " + textAfter),
+        spanNode.nextSibling ? spanNode.nextSibling : textNode
+      );
+
+      termUnderlines.push(span);
+      usedRanges.push({ start, end });
+    }
+  });
+}
+
+function showTermPopup(e, term) {
+  // Don't show if clicking on a link
+  const clickedLink = e.target.closest("a");
+  if (clickedLink) return;
+
+  const existingPopup = document.querySelector(".term-popup");
+  if (existingPopup) existingPopup.remove();
+
+  const termDef = glossary[term];
+  if (!termDef) return;
+
+  const newPopup = document.createElement("div");
+  newPopup.className = "term-popup";
+  newPopup.innerHTML = `
+    <span class="term-name">${term}</span>
+    <span class="term-def">${termDef.definition}</span>
+  `;
+  document.body.appendChild(newPopup);
+
+  // Position near the cursor or term
+  const termElement = document.querySelector(`[data-term="${term}"]`);
+  if (termElement) {
+    const rect = termElement.getBoundingClientRect();
+    const x = rect.left + window.scrollX;
+    const y = rect.bottom + window.scrollY + 8;
+    newPopup.style.left = `${x}px`;
+    newPopup.style.top = `${y}px`;
+  } else {
+    // Fallback: center at mouse
+    newPopup.style.left = `${e.clientX}px`;
+    newPopup.style.top = `${e.clientY}px`;
+  }
+  newPopup.classList.add("visible");
+}
+
+function hideTermPopup() {
+  const existingPopup = document.querySelector(".term-popup");
+  if (existingPopup) existingPopup.remove();
+}
+
+// Initialize on page load
+document.addEventListener("DOMContentLoaded", () => {
+  loadGlossary();
+
+  // Highlight terms in news items
+  const newsItems = document.querySelectorAll(".card__body, .cve__title, .forum__title");
+  newsItems.forEach((el) => {
+    highlightTerms(el.firstChild || el);
+  });
+});
+
+// Click/tap outside to hide popup
+document.addEventListener("click", (e) => {
+  const existingPopup = document.querySelector(".term-popup");
+  if (existingPopup && !e.target.closest(".glossary-term") && !e.target.closest(".term-popup")) {
+    hideTermPopup();
+  }
+});
+
+// Don't let tapping a term open the article — prevent default on glossary spans
+document.body.addEventListener("click", (e) => {
+  const span = e.target.closest(".glossary-term");
+  if (span) {
+    e.preventDefault();
+    const term = span.dataset.term;
+    showTermPopup(e, term);
+  }
+});
+
+// Keyboard accessibility
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    hideTermPopup();
+  }
+});
+
+// Load glossary on startup
+loadGlossary();

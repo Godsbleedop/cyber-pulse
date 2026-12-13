@@ -1,0 +1,228 @@
+{
+  "terms": {
+    "CVE": {
+      "definition": "Common Vulnerabilities and Exposures — a publicly disclosed cybersecurity flaw.",
+      "example": "CVE-2021-44228 (Log4Shell) allowed remote code execution in millions of systems."
+    },
+    "Zero-day": {
+      "definition": "A vulnerability that is exploited before the vendor knows or can patch it.",
+      "example": "A zero-day in Microsoft Exchange was used to steal emails from organizations worldwide."
+    },
+    "Phishing": {
+      "definition": "Tricking people into revealing sensitive information by posing as a trusted source.",
+      "example": "An email claiming to be from Netflix asked users to reset their password via a fake link."
+    },
+    "Malware": {
+      "definition": "Short for malicious software — any program designed to damage or infiltrate a system.",
+      "example": "A fake Chrome update delivered Infostealer malware that stole browser passwords."
+    },
+    "Ransomware": {
+      "definition": "Malware that encrypts a victim's files and demands payment for the decryption key.",
+      "example": "The Colonial Pipeline ransomware attack caused fuel shortages along the U.S. East Coast."
+    },
+    "APT": {
+      "definition": "Advanced Persistent Threat — a prolonged, targeted cyberattack often by a nation-state.",
+      "example": "APT29 (Cozy Bear) was attributed to the SolarWinds supply-chain breach."
+    },
+    "Botnet": {
+      "definition": "A network of infected devices controlled by an attacker to perform coordinated tasks.",
+      "example": "The Mirai botnet used IoT devices to launch massive DDoS attacks."
+    },
+    "Exploit": {
+      "definition": "A piece of software or data that takes advantage of a vulnerability in a system.",
+      "example": "An exploit for CVE-2022-22965 allowed privilege escalation on Windows systems."
+    },
+    "Firewall": {
+      "definition": "A network security system that monitors and controls incoming and outgoing traffic.",
+      "example": "A next-generation firewall blocked malicious traffic from a known botnet."
+    },
+    "Encryption": {
+      "definition": "The process of converting information or data into code to prevent unauthorized access.",
+      "example": "End-to-end encryption in Signal ensures only the sender and receiver can read messages."
+    },
+    "Two-factor authentication": {
+      "definition": "2FA — an extra layer of security that requires a second form of verification beyond a password.",
+      "example": "After entering a password, a user receives a code via SMS to complete login."
+    },
+    "Social engineering": {
+      "definition": "Manipulating people into giving up confidential information or performing actions.",
+      "example": "A CEO fraud scam tricked an employee into transferring $250,000 to a fake vendor."
+    },
+    "DDoS": {
+      "definition": "Distributed Denial of Service — an attack that overwhelms a target with traffic from multiple sources.",
+      "example": "A DDoS attack on a major retailer took its website offline for 12 hours."
+    },
+    "Vulnerability": {
+      "definition": "A weakness in a system, software, or process that could be exploited by an attacker.",
+      "example": "An unpatched vulnerability in Apache Log4j affected countless enterprise systems."
+    },
+    "Patch": {
+      "definition": "A software update that fixes a vulnerability or adds features.",
+      "example": "Microsoft released a patch in January 2023 to resolve CVE-2022-26923."
+    },
+    "Bot": {
+      "definition": "A software program that runs automated tasks over the internet, often without user awareness.",
+      "example": "A scalping bot snaps up limited-edition sneakers the moment they go on sale."
+    },
+    "Keylogger": {
+      "definition": "Malware that records keystrokes to steal passwords, credit card numbers, etc.",
+      "example": "A keylogger hidden in a free calculator app stole banking credentials from victims."
+    },
+    "Spyware": {
+      "definition": "Software that secretly monitors and collects user activity without consent.",
+      "example": "Spyware in a free flashlight app recorded location data and sent it to a remote server."
+    },
+    "Adware": {
+      "definition": "Software that automatically displays or downloads advertising material when the user is online.",
+      "example": "Adware bundled with a free PDF converter displayed pop-up ads even when the browser was closed."
+    },
+    "Rootkit": {
+      "definition": "A collection of tools that enable unauthorized access to a computer while hiding its presence.",
+      "example": "A rootkit infected a motherboard's firmware, making it nearly impossible to remove."
+    },
+    "Logic bomb": {
+      "definition": "Malware that remains dormant until specific conditions are met, then executes a malicious action.",
+      "example": "A disgruntled employee planted a logic bomb that deleted files on his termination date."
+    },
+    "Brute force": {
+      "definition": "An attack that tries many possible combinations to guess passwords or encryption keys.",
+      "example": "A brute-force attack tried 10 million password combinations until finding the correct one."
+    },
+    "Zero-click": {
+      "definition": "An exploit that requires no user interaction — just receiving a message is enough.",
+      "example": "A zero-click iMessage exploit allowed hackers to take over an iPhone just by sending a message."
+    },
+    "Supply chain": {
+      "definition": "An attack that targets a trusted vendor or software to compromise downstream users.",
+      "example": "The Kaseya VSA attack used a supply-chain flaw to ransom over 1,000 businesses."
+    },
+    "Logic": {
+      "definition": "In security, often refers to flaws in application logic that bypass normal checks.",
+      "example": "A logic flaw in an authentication flow allowed unlimited password guesses."
+    },
+    "Multi-factor authentication": {
+      "definition": "MFA — requiring two or more independent verification factors to grant access.",
+      "example": "Even with a stolen password, an attacker couldn't log in without the user's security key."
+    },
+    "Two-factor": {
+      "definition": "2FA — a subset of MFA that typically combines something you know (password) with something you have (token or phone).",
+      "example": "After entering a password, a user approves the login attempt via a push notification on their phone."
+    },
+    "Social engineering": {
+      "definition": "The art of manipulating people into giving up confidential information or performing actions.",
+      "example": "A vishing call claiming to be from the IRS threatened arrest unless payment was made via gift cards."
+    },
+    "Ransomware-as-a-service": {
+      "definition": "RaS — a business model where ransomware developers lease their malware to affiliates.",
+      "example": "The BlackMatter RaS operation collected $90 million in ransom before disappearing."
+    },
+    "Initial access": {
+      "definition": "The methods attackers use to gain their first foothold in a target network.",
+      "example": "Phishing emails with malicious attachments are the most common initial access vector."
+    },
+    "Persistence": {
+      "definition": "Techniques attackers use to maintain access to a compromised system across reboots.",
+      "example": "Adding a scheduled task that runs malware at login ensures persistent access."
+    },
+    "Lateral movement": {
+      "definition": "Techniques attackers use to move from an initially compromised system to others on the same network.",
+      "example": "After gaining a foothold via VPN, an attacker used lateral movement to reach the domain controller."
+    },
+    "Exfiltration": {
+      "definition": "The unauthorized transfer of data from a compromised system to an attacker-controlled location.",
+      "example": "Exfiltration of 10 million customer records via an encrypted TLS connection to a server in a non-extradition country."
+    },
+    "Ransomware double extortion": {
+      "definition": "Encrypting files AND stealing data, then threatening to publish it if the ransom isn't paid.",
+      "example": "The Maze ransomware operation stole data before encrypting it, then published victim files online."
+    },
+    "Advanced persistent threat": {
+      "definition": "APT — a prolonged, targeted cyberattack often by a nation-state with significant resources.",
+      "example": "APT1 (Comment Crew) was a Chinese group that stole intellectual property from US companies for a decade."
+    },
+    "Command and control": {
+      "definition": "C2 — the infrastructure and protocols an attacker uses to communicate with compromised systems.",
+      "example": "Domain fronting was used to hide C2 traffic within legitimate-looking DNS queries."
+    },
+    "Zero trust": {
+      "definition": "A security model that assumes no user or device is trusted by default, even inside the network.",
+      "example": "Zero trust network access requires continuous verification before granting access to any resource."
+    },
+    "SOC": {
+      "definition": "Security Operations Center — a centralized facility where security analysts monitor and respond to threats.",
+      "example": "The SOC analyst detected unusual outbound traffic and stopped a data exfiltration attempt."
+    },
+    "IDS": {
+      "definition": "Intrusion Detection System — monitors network traffic for suspicious activity and alerts analysts.",
+      "example": "Snort IDS detected and alerted on a port scan from a known malicious IP range."
+    },
+    "IPS": {
+      "definition": "Intrusion Prevention System — like IDS but can actively block detected threats.",
+      "example": "The IPS blocked an SQL injection attempt before it reached the web application."
+    },
+    "SIEM": {
+      "definition": "Security Information and Event Management — aggregates and analyzes log data from across the IT environment.",
+      "example": "The SIEM correlated firewall logs with endpoint alerts to identify a multi-stage attack."
+    },
+    "Threat intelligence": {
+      "definition": "Evidence-based knowledge about current and emerging threats, including indicators of compromise.",
+      "example": "TI indicated that a specific IOC was associated with a known ransomware group, enabling proactive blocking."
+    },
+    "CVSS": {
+      "definition": "Common Vulnerability Scoring System — a standardized way to rate the severity of software vulnerabilities.",
+      "example": "CVE-2021-34527 received a CVSS score of 9.8 (Critical) due to remote code execution potential."
+    },
+    "Sandbox": {
+      "definition": "An isolated environment where suspicious code can be executed safely to analyze its behavior.",
+      "example": "A sandbox detected that a downloaded file attempted to connect to a known C2 server."
+    },
+    "Honeypot": {
+      "definition": "A decoitable system or resource designed to lure attackers and study their methods.",
+      "example": "A honeypot server logged 500+ connection attempts from state-sponsored threat actors within 24 hours."
+    },
+    "Air gap": {
+      "definition": "A network security measure that physically isolates a computer or network from other networks.",
+      "example": "The air-gapped nuclear facility's centrifuges were still compromised via a USB-infected insider."
+    },
+    "Insider threat": {
+      "definition": "A security risk that originates from within the organization, such as a malicious or negligent employee.",
+      "example": "A disgruntled administrator deleted critical databases before being terminated."
+    },
+    "Physical security": {
+      "definition": "Measures to protect hardware, facilities, and people from physical threats.",
+      "example": "Tailgating an employee into a data center allowed unauthorized access to server racks."
+    },
+    "Social engineering": {
+      "definition": "Psychological manipulation of people to gain unauthorized access or information.",
+      "example": "A caller posing as tech support convinced a user to grant remote access to their computer."
+    },
+    "Ransom": {
+      "definition": "The payment demanded by ransomware operators to restore access to encrypted data.",
+      "example": "The ransom demand was equivalent to $4.5 million in cryptocurrency."
+    },
+    "Bitcoin": {
+      "definition": "A decentralized digital currency often used for ransom payments due to its pseudonymous nature.",
+      "example": "Victims were instructed to pay 5 bitcoins (worth $200,000 at the time) to decrypt their files."
+    },
+    "Cryptocurrency": {
+      "definition": "Digital or virtual currency that uses cryptography for security and operates on a blockchain.",
+      "example": "Ransomware operators typically demand payment in Bitcoin or Monero to avoid detection."
+    },
+    "Dark web": {
+      "definition": "Portions of the internet not indexed by standard search engines, often accessed via Tor.",
+      "example": "Dark web marketplaces like Silk Road facilitated the sale of stolen credit card data."
+    },
+    "Tor": {
+      "definition": "Free software for enabling anonymous communication by directing traffic through a worldwide volunteer network.",
+      "example": "Activists used Tor to communicate securely without fear of surveillance."
+    },
+    "Onion": {
+      "definition": "A top-level domain suffix used by hidden services on the Tor network.",
+      "example": "The Silk Road marketplace used an .onion address to hide its location."
+    },
+    "Bitcoin": {
+      "definition": "A decentralized digital currency often used for ransom payments due to its pseudonymous nature.",
+      "example": "Victims were instructed to pay 5 bitcoins (worth $200,000 at the time) to decrypt their files."
+    }
+  }
+}

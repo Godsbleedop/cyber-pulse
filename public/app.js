@@ -928,7 +928,6 @@ function setView(view, options = {}) {
     return;
   }
   currentView = view;
-  document.body.dataset.view = view;
   if (push && location.hash !== "#" + view) history.pushState(null, "", "#" + view);
   filter.source = "all";
   filter.category = "all";
@@ -936,6 +935,7 @@ function setView(view, options = {}) {
   savedOnly = false;
   const bar = document.getElementById("filterbar");
   if (bar) bar.classList.remove("filterbar--open");
+  // Don't toggle body data-view; just update the active section UI
   updateSectionMeta();
   renderFilterBar();
   renderSavedToggle();
@@ -947,7 +947,16 @@ function setView(view, options = {}) {
   renderKev();
   updateActiveNav();
   updateFilterUI();
-  if (scroll) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  // Smooth scroll to the target section
+  if (scroll) {
+    const target = document.getElementById(view);
+    if (target) {
+      const headerOffset = document.querySelector(".topbar") ? document.querySelector(".topbar").offsetHeight : 0;
+      const elementPosition = target.offsetTop - headerOffset;
+      const offsetPosition = elementPosition;
+      window.scrollTo({ top: offsetPosition, behavior: "smooth" });
+    }
+  }
 }
 
 function refreshData() {
@@ -1239,12 +1248,16 @@ document.addEventListener("keydown", (e) => {
 const navLinks = document.querySelectorAll(".topnav a, .tabbar a");
 
 function updateActiveNav() {
+  // Update nav link active states
   navLinks.forEach((a) => {
     const active = a.getAttribute("href") === "#" + currentView;
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  // Update the section head to match the current view
+  const sectionHeads = document.querySelectorAll(".section-head__title");
+  sectionHeads.forEach((h) => h.textContent = VIEW_META[currentView]?.title || "News");
 }
 
 navLinks.forEach((a) => {
@@ -1263,7 +1276,6 @@ updateSectionMeta();
 const initialView = location.hash.replace("#", "");
 if (VIEW_IDS.includes(initialView) && initialView !== "news") {
   currentView = initialView;
-  document.body.dataset.view = initialView;
   updateSectionMeta();
 }
 updateActiveNav();

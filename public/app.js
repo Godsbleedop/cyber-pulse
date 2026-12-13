@@ -23,15 +23,15 @@ if (themeToggle) {
 // Constants
 // ---------------------------------------------------------------------------
 const CATEGORY_COLORS = {
-  "Ransomware": "#ef4444",
-  "Vulnerabilities/Zero-days": "#f59e0b",
-  "Data Breaches": "#f97316",
-  "Malware": "#a855f7",
-  "Phishing/Social Engineering": "#06b6d4",
-  "Cloud & Supply Chain": "#3b82f6",
-  "AI & Security": "#14b8a6",
-  "Policy & Law": "#22c55e",
-  "Other": "#9ca3af",
+  "Ransomware": "#b3241a",
+  "Vulnerabilities/Zero-days": "#9a6410",
+  "Data Breaches": "#a03a5c",
+  "Malware": "#6344ad",
+  "Phishing/Social Engineering": "#0a6f78",
+  "Cloud & Supply Chain": "#2f66a8",
+  "AI & Security": "#367343",
+  "Policy & Law": "#6b7030",
+  "Other": "#6f7a71",
 };
 
 const SOURCE_DEFS = [
@@ -64,6 +64,30 @@ const DEFAULT_SETTINGS = {
 };
 
 const WIDGET_SECTIONS = ["attacks", "forums", "learn", "kev"];
+
+const VIEW_META = {
+  news: {
+    title: "News",
+    desc: "The latest security headlines, ranked by recency.",
+  },
+  attacks: {
+    title: "Attacks",
+    desc: "Newly disclosed vulnerabilities, zero-days, and exploited flaws.",
+  },
+  forums: {
+    title: "Forums",
+    desc: "What practitioners are discussing on Reddit, Hacker News, and Lobsters.",
+  },
+  learn: {
+    title: "Learn",
+    desc: "Plain-language definitions and curated starting points for security fundamentals.",
+  },
+  kev: {
+    title: "Actively Exploited",
+    desc: "CISA-flagged vulnerabilities with confirmed exploitation in the wild.",
+  },
+};
+const VIEW_IDS = Object.keys(VIEW_META);
 
 const SETTINGS_KEY = "cyberpulse-settings";
 
@@ -108,11 +132,43 @@ function truncate(s, n) {
   return s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 }
 
-function status(text) {
+function status(text, action) {
   const p = document.createElement("p");
   p.className = "status";
   p.textContent = text;
+  if (action) {
+    const btn = el("button", "status__action", action.label);
+    btn.type = "button";
+    btn.addEventListener("click", action.onClick);
+    p.appendChild(btn);
+  }
   return p;
+}
+
+function scrollBehavior() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
+function statusItem(text, action) {
+  const li = document.createElement("li");
+  li.className = "status";
+  li.textContent = text;
+  if (action) {
+    const btn = el("button", "status__action", action.label);
+    btn.type = "button";
+    btn.addEventListener("click", action.onClick);
+    li.appendChild(btn);
+  }
+  return li;
+}
+
+let announceTimer = null;
+function announce(message) {
+  const region = document.getElementById("live-region");
+  if (!region) return;
+  region.textContent = "";
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { region.textContent = message; }, 30);
 }
 
 function el(tag, className, text) {
@@ -121,6 +177,14 @@ function el(tag, className, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+
+const ICON_ATTRS = 'class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICONS = {
+  bookmark: `<svg ${ICON_ATTRS}><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`,
+  arrow: `<svg ${ICON_ATTRS}><path d="M7 17 17 7"></path><path d="M7 7h10v10"></path></svg>`,
+  grip: `<svg ${ICON_ATTRS}><circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="18" r="1"></circle></svg>`,
+  close: `<svg ${ICON_ATTRS}><path d="M18 6 6 18M6 6l12 12"></path></svg>`,
+};
 
 // ---------------------------------------------------------------------------
 // Settings (persisted in localStorage)
@@ -175,16 +239,79 @@ function markAllRead() {
   saveRead();
   renderBento();
 }
+function allNewsRead() {
+  return state.news.length > 0 && state.news.every((i) => isRead(i.link));
+}
+function markAllUnread() {
+  const newsLinks = new Set(state.news.map((i) => i.link));
+  read = read.filter((link) => !newsLinks.has(link));
+  saveRead();
+  renderBento();
+}
+function syncMarkAllButton() {
+  const btn = document.getElementById("mark-all-read");
+  if (!btn) return;
+  const allRead = allNewsRead();
+  btn.textContent = allRead ? "Mark all unread" : "Mark all read";
+  btn.setAttribute("aria-pressed", allRead ? "true" : "false");
+}
 
 // ---------------------------------------------------------------------------
 // State + filters (transient, not persisted)
 // ---------------------------------------------------------------------------
 const state = { news: [], cves: [], forums: [], kev: [], categories: {}, learn: { glossary: [], learningPaths: [] } };
 const filter = { source: "all", category: "all", severity: "all", time: "all" };
+let currentView = "news";
 let searchQuery = "";
 let bookmarks = loadBookmarks();
 let savedOnly = false;
 let read = loadRead();
+
+function hasActiveFilters() {
+  return Boolean(searchQuery) || savedOnly ||
+    [filter.source, filter.category, filter.severity, filter.time].some((v) => v !== "all");
+}
+
+function updateSectionCount(text) {
+  const node = document.getElementById("section-count");
+  if (node) node.textContent = text;
+}
+
+function updateSectionMeta() {
+  const meta = VIEW_META[currentView] || VIEW_META.news;
+  const title = document.getElementById("section-title");
+  const desc = document.getElementById("section-desc");
+  if (title) title.textContent = meta.title;
+  if (desc) desc.textContent = meta.desc;
+  document.title = currentView === "news"
+    ? "CyberPulse — Security News & New Attacks"
+    : `${meta.title} — CyberPulse`;
+  const filterbar = document.getElementById("filterbar");
+  if (filterbar) filterbar.hidden = currentView === "learn" || currentView === "kev";
+}
+
+function updateFilterUI() {
+  const toggle = document.getElementById("filter-toggle");
+  const badge = document.getElementById("filter-badge");
+  const reset = document.getElementById("filter-reset");
+  const count = [
+    Boolean(searchQuery),
+    savedOnly,
+    filter.source !== "all",
+    filter.category !== "all",
+    filter.severity !== "all",
+    filter.time !== "all",
+  ].filter(Boolean).length;
+  if (badge) {
+    badge.hidden = count === 0;
+    badge.textContent = count || "";
+  }
+  if (reset) reset.disabled = count === 0;
+  if (toggle) {
+    const bar = document.getElementById("filterbar");
+    toggle.setAttribute("aria-expanded", bar && bar.classList.contains("filterbar--open") ? "true" : "false");
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Filtering helpers
@@ -327,8 +454,10 @@ async function refreshSection(section) {
     }
     renderBento(); renderCves(); renderForums(); renderKev(); renderTicker();
     updateUpdatedLabels();
+    announce("Refreshed " + section);
   } catch (err) {
     console.error("Refresh failed:", err);
+    announce(`Couldn't refresh ${section}. Please try again.`);
   } finally {
     if (btn) btn.classList.remove("spinning");
   }
@@ -349,6 +478,7 @@ function newsCard(item, cls) {
   const e = document.createElement("article");
   e.className = "card " + cls;
   e.dataset.category = item.category;
+  e.style.setProperty("--cat-color", categoryColor(item.category));
   const fav = isFavorite(item.category);
   if (fav) e.classList.add("card--favorite");
   if (isRead(item.link)) e.classList.add("card--read");
@@ -360,7 +490,7 @@ function newsCard(item, cls) {
   const showSnippet = item.snippet && (cls === "card--hero" || cls === "card--medium");
   const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : "";
   e.innerHTML = `
-    <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${saved ? "★" : "☆"}</button>
+    <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${ICONS.bookmark}</button>
     <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
@@ -378,28 +508,50 @@ function renderBento() {
   const bento = document.getElementById("bento");
   bento.innerHTML = "";
   const items = visibleNews();
+  syncMarkAllButton();
+  if (currentView === "news") {
+    updateSectionCount(`${items.length} ${items.length === 1 ? "story" : "stories"}`);
+  }
   if (!items.length) {
-    bento.appendChild(status("No stories match your filters."));
+    const filtered = hasActiveFilters();
+    bento.appendChild(status(
+      filtered ? "Nothing matches these filters." : "No stories are available right now.",
+      filtered ? { label: "Clear filters", onClick: resetFilters } : null
+    ));
     return;
   }
   items.forEach((item, i) => {
-    const cls = i === 0 ? "card--hero" : i <= 2 ? "card--medium" : "card--small";
+    const cls = i === 0 ? "card--hero" : i <= 3 ? "card--medium" : "card--small";
     bento.appendChild(newsCard(item, cls));
   });
 }
 
 function renderCves() {
   const list = document.getElementById("cves");
+  const countNode = document.getElementById("count-cves");
+  const items = visibleCves();
+  const limit = currentView === "attacks" ? items.length : 8;
   list.innerHTML = "";
-  visibleCves().slice(0, 8).forEach((cve) => {
+  if (countNode) countNode.textContent = Math.min(items.length, limit) || "";
+  if (currentView === "attacks") {
+    updateSectionCount(`${items.length} ${items.length === 1 ? "advisory" : "advisories"}`);
+  }
+  if (!items.length) {
+    list.appendChild(statusItem(
+      "No advisories match these filters.",
+      hasActiveFilters() ? { label: "Clear filters", onClick: resetFilters } : null
+    ));
+    return;
+  }
+  items.slice(0, limit).forEach((cve) => {
     const sev = (cve.severity || "unknown").toLowerCase();
     const li = document.createElement("li");
     li.className = "cve";
     li.innerHTML = `
-      <span class="sev-dot sev-${sev}" title="${cve.severity || "unknown"}"></span>
+      <span class="sev-dot sev-${sev}" title="${cve.severity || "unknown"}" aria-hidden="true"></span>
       <div class="cve__body">
         <a class="cve__title" href="${escapeHtml(cve.link)}" target="_blank" rel="noopener">${escapeHtml(cve.summary)}</a>
-        <div class="cve__meta">${escapeHtml(cve.cve || cve.id)} · ${timeAgo(cve.published)}</div>
+        <div class="cve__meta"><span class="sev-label sev-${sev}">${escapeHtml(cve.severity || "unknown")}</span> · ${escapeHtml(cve.cve || cve.id)} · ${timeAgo(cve.published)}</div>
       </div>`;
     list.appendChild(li);
   });
@@ -407,8 +559,22 @@ function renderCves() {
 
 function renderForums() {
   const list = document.getElementById("forums-list");
+  const countNode = document.getElementById("count-forums");
+  const items = visibleForums();
+  const limit = currentView === "forums" ? items.length : 7;
   list.innerHTML = "";
-  visibleForums().slice(0, 7).forEach((p) => {
+  if (countNode) countNode.textContent = Math.min(items.length, limit) || "";
+  if (currentView === "forums") {
+    updateSectionCount(`${items.length} ${items.length === 1 ? "thread" : "threads"}`);
+  }
+  if (!items.length) {
+    list.appendChild(statusItem(
+      "No forum discussions match these filters.",
+      hasActiveFilters() ? { label: "Clear filters", onClick: resetFilters } : null
+    ));
+    return;
+  }
+  items.slice(0, limit).forEach((p) => {
     const li = document.createElement("li");
     li.className = "forum";
     li.innerHTML = `
@@ -422,6 +588,9 @@ function renderLearn() {
   const wrap = document.getElementById("learn-list");
   wrap.innerHTML = "";
   const { glossary, learningPaths } = visibleLearn();
+  if (currentView === "learn") {
+    updateSectionCount(`${glossary.length} terms · ${learningPaths.length} paths`);
+  }
 
   const g = document.createElement("div");
   g.className = "glossary";
@@ -441,7 +610,7 @@ function renderLearn() {
     a.href = x.url;
     a.target = "_blank";
     a.rel = "noopener";
-    a.textContent = x.title;
+    a.innerHTML = `<span>${escapeHtml(x.title)}</span>${ICONS.arrow}`;
     p.appendChild(a);
   });
   wrap.appendChild(p);
@@ -478,23 +647,26 @@ function showSkeletons() {
 
 function renderKev() {
   const list = document.getElementById("kev-list");
+  const countNode = document.getElementById("count-kev");
+  const limit = currentView === "kev" ? state.kev.length : 8;
   list.innerHTML = "";
+  if (countNode) countNode.textContent = Math.min(state.kev.length, limit) || "";
+  if (currentView === "kev") {
+    updateSectionCount(`${state.kev.length} ${state.kev.length === 1 ? "vulnerability" : "vulnerabilities"}`);
+  }
   if (!state.kev.length) {
-    const li = document.createElement("li");
-    li.className = "status";
-    li.textContent = "No actively exploited vulnerabilities.";
-    list.appendChild(li);
+    list.appendChild(statusItem("No actively exploited vulnerabilities reported."));
     return;
   }
-  state.kev.slice(0, 8).forEach((k) => {
+  state.kev.slice(0, limit).forEach((k) => {
     const li = document.createElement("li");
     li.className = "cve";
     const rw = k.ransomware ? `<span class="kev__ransom" title="Known ransomware use">Ransomware</span>` : "";
     li.innerHTML = `
-      <span class="sev-dot sev-critical" title="Actively exploited"></span>
+      <span class="sev-dot sev-critical" title="Actively exploited" aria-hidden="true"></span>
       <div class="cve__body">
         <a class="cve__title" href="${escapeHtml(k.link)}" target="_blank" rel="noopener"><strong>${escapeHtml(k.cve)}</strong> ${escapeHtml(k.name || k.product)}</a>
-        <div class="cve__meta">${escapeHtml(k.product)} · added ${timeAgo(k.dateAdded)}${rw}</div>
+        <div class="cve__meta"><span class="sev-label sev-critical">Exploited</span> · ${escapeHtml(k.product)} · added ${timeAgo(k.dateAdded)}${rw}</div>
       </div>`;
     list.appendChild(li);
   });
@@ -531,9 +703,11 @@ function applySettings() {
 // Filter bar
 // ---------------------------------------------------------------------------
 function renderFilterBar() {
+  const sourceType = { news: "news", attacks: "cves", forums: "forums" }[currentView];
   const src = document.getElementById("filter-source");
+  const sourceDefs = SOURCE_DEFS.filter((d) => d.type === sourceType);
   src.innerHTML = '<option value="all">All sources</option>' +
-    SOURCE_DEFS.map((d) => `<option value="${d.key}">${escapeHtml(d.label)}</option>`).join("");
+    sourceDefs.map((d) => `<option value="${d.key}">${escapeHtml(d.label)}</option>`).join("");
   src.value = filter.source;
 
   const cat = document.getElementById("filter-category");
@@ -544,6 +718,7 @@ function renderFilterBar() {
 
   document.getElementById("filter-severity").value = filter.severity;
   document.getElementById("filter-time").value = filter.time;
+  updateFilterUI();
 }
 
 function renderSavedToggle() {
@@ -554,27 +729,48 @@ function renderSavedToggle() {
 function renderTicker() {
   const ticker = document.getElementById("ticker");
   const mover = document.getElementById("ticker-mover");
+  const label = document.getElementById("ticker-label");
   if (settings.sources.advisories === false) { ticker.hidden = true; return; }
   let items = state.cves.filter((c) => (c.severity || "").toLowerCase() === "critical");
-  if (!items.length) items = state.cves.filter((c) => (c.severity || "").toLowerCase() === "high");
+  let labelText = "Critical";
+  if (!items.length) {
+    items = state.cves.filter((c) => (c.severity || "").toLowerCase() === "high");
+    labelText = "High severity";
+  }
   if (!items.length) { ticker.hidden = true; return; }
   ticker.hidden = false;
+  if (label) label.textContent = labelText;
   const html = items.slice(0, 10).map((c) =>
     `<a class="ticker__item" href="${escapeHtml(c.link)}" target="_blank" rel="noopener"><strong>${escapeHtml(c.cve || c.id)}</strong> ${escapeHtml(c.summary)}</a>`
   ).join("");
   mover.innerHTML = `<div class="ticker__group">${html}</div><div class="ticker__group" aria-hidden="true">${html}</div>`;
 }
 
+const tickerToggle = document.getElementById("ticker-toggle");
+if (tickerToggle) {
+  tickerToggle.addEventListener("click", () => {
+    const paused = document.getElementById("ticker").classList.toggle("ticker--paused");
+    tickerToggle.setAttribute("aria-pressed", paused ? "true" : "false");
+    tickerToggle.textContent = paused ? "Play" : "Pause";
+    tickerToggle.setAttribute("aria-label", paused ? "Resume the advisory ticker" : "Pause the advisory ticker");
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Drawer
 // ---------------------------------------------------------------------------
-function makeSwitch(checked, onChange) {
+function makeSwitch(checked, onChange, label) {
   const btn = el("button", "switch", "");
   btn.type = "button";
   btn.setAttribute("role", "switch");
   btn.setAttribute("aria-checked", checked ? "true" : "false");
+  if (label) btn.setAttribute("aria-label", label);
   btn.innerHTML = '<span class="switch__track"><span class="switch__thumb"></span></span>';
-  btn.addEventListener("click", () => onChange(!checked));
+  btn.addEventListener("click", () => {
+    checked = !checked;
+    btn.setAttribute("aria-checked", checked ? "true" : "false");
+    onChange(checked);
+  });
   return btn;
 }
 
@@ -588,8 +784,8 @@ function renderSourceList() {
     row.appendChild(left);
     row.appendChild(makeSwitch(settings.sources[def.key], (on) => {
       settings.sources[def.key] = on;
-      refresh();
-    }));
+      refreshData();
+    }, def.label));
     list.appendChild(row);
   });
 }
@@ -633,7 +829,8 @@ function renderSectionList() {
     const row = el("div", "toggle-row", "");
     const left = el("div", "toggle-row__left", "");
     if (s.draggable) {
-      const handle = el("span", "drag-handle", "⋮⋮");
+      const handle = el("span", "drag-handle", "");
+      handle.innerHTML = ICONS.grip;
       handle.setAttribute("aria-hidden", "true");
       left.appendChild(handle);
     }
@@ -641,8 +838,8 @@ function renderSectionList() {
     row.appendChild(left);
     row.appendChild(makeSwitch(settings.sections[s.id], (on) => {
       settings.sections[s.id] = on;
-      refresh();
-    }));
+      refreshData();
+    }, s.label + " section"));
     if (s.draggable) attachDrag(row, s.id);
     list.appendChild(row);
   });
@@ -665,7 +862,9 @@ function renderFavorites() {
       settings.favoriteCategories = active
         ? settings.favoriteCategories.filter((x) => x !== c)
         : [...settings.favoriteCategories, c];
-      refresh();
+      chip.classList.toggle("fav-chip--active", !active);
+      chip.setAttribute("aria-pressed", active ? "false" : "true");
+      refreshData();
     });
     grid.appendChild(chip);
   });
@@ -681,12 +880,14 @@ function renderMutedList() {
   settings.mutedKeywords.forEach((kw) => {
     const chip = el("span", "muted-chip", "");
     chip.appendChild(el("span", "", kw));
-    const rm = el("button", "muted-chip__remove", "×");
+    const rm = el("button", "muted-chip__remove", "");
+    rm.innerHTML = ICONS.close;
     rm.type = "button";
     rm.setAttribute("aria-label", "Remove " + kw);
     rm.addEventListener("click", () => {
       settings.mutedKeywords = settings.mutedKeywords.filter((x) => x !== kw);
-      refresh();
+      renderMutedList();
+      refreshData();
     });
     chip.appendChild(rm);
     list.appendChild(chip);
@@ -696,7 +897,11 @@ function renderMutedList() {
 function renderDensity() {
   document.querySelectorAll("#density button").forEach((b) => {
     b.setAttribute("aria-pressed", b.dataset.density === settings.density ? "true" : "false");
-    b.onclick = () => { settings.density = b.dataset.density; refresh(); };
+    b.onclick = () => {
+      settings.density = b.dataset.density;
+      renderDensity();
+      refreshData();
+    };
   });
 }
 
@@ -711,7 +916,41 @@ function renderDrawer() {
 // ---------------------------------------------------------------------------
 // Refresh
 // ---------------------------------------------------------------------------
-function refresh() {
+// ---------------------------------------------------------------------------
+// Section views — nav switches the page, keeping one reading context at a time.
+// ---------------------------------------------------------------------------
+function setView(view, options = {}) {
+  if (!VIEW_IDS.includes(view)) return;
+  const { push = true, scroll = true } = options;
+  if (view === currentView) {
+    updateActiveNav();
+    if (scroll) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    return;
+  }
+  currentView = view;
+  document.body.dataset.view = view;
+  if (push && location.hash !== "#" + view) history.pushState(null, "", "#" + view);
+  filter.source = "all";
+  filter.category = "all";
+  filter.severity = "all";
+  savedOnly = false;
+  const bar = document.getElementById("filterbar");
+  if (bar) bar.classList.remove("filterbar--open");
+  updateSectionMeta();
+  renderFilterBar();
+  renderSavedToggle();
+  renderTicker();
+  renderBento();
+  renderCves();
+  renderForums();
+  renderLearn();
+  renderKev();
+  updateActiveNav();
+  updateFilterUI();
+  if (scroll) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+}
+
+function refreshData() {
   saveSettings();
   applySettings();
   renderFilterBar();
@@ -722,11 +961,17 @@ function refresh() {
   renderForums();
   renderLearn();
   renderKev();
+  updateFilterUI();
+}
+
+function refresh() {
+  refreshData();
   renderDrawer();
 }
 
 function renderAll() {
   applySettings();
+  updateSectionMeta();
   renderFilterBar();
   renderSavedToggle();
   renderTicker();
@@ -737,6 +982,8 @@ function renderAll() {
   renderKev();
   renderDrawer();
   updateUpdatedLabels();
+  updateActiveNav();
+  updateFilterUI();
 }
 
 // ---------------------------------------------------------------------------
@@ -763,9 +1010,14 @@ async function load() {
     lastUpdated.news = lastUpdated.cves = lastUpdated.forums = lastUpdated.kev = Date.now();
     renderAll();
   } catch (err) {
+    console.error("Load failed:", err);
     document.getElementById("bento").innerHTML = "";
-    document.getElementById("bento").appendChild(status(`Error loading: ${err.message}`));
+    document.getElementById("bento").appendChild(status(
+      "Couldn't load stories. Check your connection, then try again.",
+      { label: "Retry", onClick: () => window.location.reload() }
+    ));
     ["cves", "forums-list", "kev-list", "learn-list"].forEach((id) => { document.getElementById(id).innerHTML = ""; });
+    announce("Stories couldn't load. Check your connection and try again.");
   }
 }
 
@@ -773,21 +1025,43 @@ async function load() {
 // Event listeners
 // ---------------------------------------------------------------------------
 const searchInput = document.getElementById("search-input");
-document.getElementById("filter-source").addEventListener("change", (e) => { filter.source = e.target.value; renderBento(); renderCves(); renderForums(); });
-document.getElementById("filter-category").addEventListener("change", (e) => { filter.category = e.target.value; renderBento(); });
-document.getElementById("filter-severity").addEventListener("change", (e) => { filter.severity = e.target.value; renderCves(); });
-document.getElementById("filter-time").addEventListener("change", (e) => { filter.time = e.target.value; renderBento(); renderCves(); renderForums(); });
-document.getElementById("filter-reset").addEventListener("click", () => {
+
+function resetFilters() {
   filter.source = filter.category = filter.severity = filter.time = "all";
   searchQuery = "";
+  savedOnly = false;
   searchInput.value = "";
   renderFilterBar();
+  renderSavedToggle();
   renderBento(); renderCves(); renderForums(); renderLearn();
-});
+  updateFilterUI();
+}
+
+document.getElementById("filter-source").addEventListener("change", (e) => { filter.source = e.target.value; renderBento(); renderCves(); renderForums(); updateFilterUI(); });
+document.getElementById("filter-category").addEventListener("change", (e) => { filter.category = e.target.value; renderBento(); updateFilterUI(); });
+document.getElementById("filter-severity").addEventListener("change", (e) => { filter.severity = e.target.value; renderCves(); updateFilterUI(); });
+document.getElementById("filter-time").addEventListener("change", (e) => { filter.time = e.target.value; renderBento(); renderCves(); renderForums(); updateFilterUI(); });
+document.getElementById("filter-reset").addEventListener("click", resetFilters);
+
+const filterToggle = document.getElementById("filter-toggle");
+const filterbar = document.getElementById("filterbar");
+if (filterToggle && filterbar) {
+  filterToggle.addEventListener("click", () => {
+    const open = filterbar.classList.toggle("filterbar--open");
+    filterToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !filterbar.classList.contains("filterbar--open")) return;
+    filterbar.classList.remove("filterbar--open");
+    filterToggle.setAttribute("aria-expanded", "false");
+    filterToggle.focus();
+  });
+}
 
 searchInput.addEventListener("input", () => {
   searchQuery = searchInput.value.trim().toLowerCase();
   renderBento(); renderCves(); renderForums(); renderLearn();
+  updateFilterUI();
 });
 
 // Saved view + bookmark toggle on cards (event delegation)
@@ -795,6 +1069,7 @@ document.getElementById("saved-toggle").addEventListener("click", () => {
   savedOnly = !savedOnly;
   renderSavedToggle();
   renderBento();
+  updateFilterUI();
 });
 document.getElementById("bento").addEventListener("click", (e) => {
   const btn = e.target.closest(".card__bookmark");
@@ -807,7 +1082,15 @@ document.getElementById("bento").addEventListener("click", (e) => {
   const link = e.target.closest(".card__body");
   if (link) markRead(link.getAttribute("href"));
 });
-document.getElementById("mark-all-read").addEventListener("click", markAllRead);
+document.getElementById("mark-all-read").addEventListener("click", () => {
+  if (allNewsRead()) {
+    markAllUnread();
+    announce("All stories marked as unread");
+  } else {
+    markAllRead();
+    announce("All stories marked as read");
+  }
+});
 
 // Per-section manual refresh
 document.addEventListener("click", (e) => {
@@ -818,14 +1101,84 @@ document.addEventListener("click", (e) => {
 // Keep "Updated X ago" labels fresh
 setInterval(updateUpdatedLabels, 30000);
 
+// Sticky-header shadow + back-to-top affordance
+const topbar = document.getElementById("topbar");
+const toTop = document.getElementById("to-top");
+function onScroll() {
+  if (topbar) topbar.classList.toggle("is-scrolled", window.scrollY > 4);
+  if (toTop) toTop.hidden = window.scrollY < 600;
+}
+window.addEventListener("scroll", onScroll, { passive: true });
+onScroll();
+if (toTop) {
+  toTop.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  });
+}
+
 // Drawer open/close
 const drawer = document.getElementById("drawer");
-const openDrawer = () => { drawer.classList.add("drawer--open"); drawer.setAttribute("aria-hidden", "false"); };
-const closeDrawer = () => { drawer.classList.remove("drawer--open"); drawer.setAttribute("aria-hidden", "true"); };
-document.getElementById("customize-toggle").addEventListener("click", openDrawer);
+const drawerPanel = drawer.querySelector(".drawer__panel");
+const customizeToggle = document.getElementById("customize-toggle");
+let drawerReturnFocus = null;
+
+const drawerFocusables = () => Array.from(
+  drawerPanel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+).filter((node) => node.offsetParent !== null);
+
+const openDrawer = () => {
+  if (drawer.classList.contains("drawer--open")) return;
+  drawerReturnFocus = document.activeElement && document.activeElement !== document.body
+    ? document.activeElement
+    : customizeToggle;
+  drawer.inert = false;
+  drawer.classList.add("drawer--open");
+  drawer.setAttribute("aria-hidden", "false");
+  document.body.classList.add("drawer-open");
+  const first = drawerFocusables()[0];
+  if (first) first.focus({ preventScroll: true });
+};
+
+const closeDrawer = () => {
+  if (!drawer.classList.contains("drawer--open")) return;
+  drawer.classList.remove("drawer--open");
+  drawer.setAttribute("aria-hidden", "true");
+  drawer.inert = true;
+  document.body.classList.remove("drawer-open");
+  if (drawerReturnFocus && drawerReturnFocus.focus) {
+    drawerReturnFocus.focus({ preventScroll: true });
+  }
+  drawerReturnFocus = null;
+};
+
+customizeToggle.addEventListener("click", openDrawer);
 document.getElementById("drawer-overlay").addEventListener("click", closeDrawer);
 document.getElementById("drawer-close").addEventListener("click", closeDrawer);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+document.addEventListener("keydown", (e) => {
+  if (!drawer.classList.contains("drawer--open")) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeDrawer();
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const focusables = drawerFocusables();
+  if (!focusables.length) {
+    e.preventDefault();
+    drawerPanel.focus();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === drawerPanel)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 // Muted keywords
 const mutedInput = document.getElementById("muted-input");
@@ -844,11 +1197,14 @@ document.getElementById("reset-default").addEventListener("click", () => {
   settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
   filter.source = filter.category = filter.severity = filter.time = "all";
   searchQuery = "";
+  savedOnly = false;
   searchInput.value = "";
   refresh();
+  renderBento();
+  renderSavedToggle();
 });
 
-// Keyboard shortcuts: "/" search, "t" theme, "g <key>" jump to section
+// Keyboard shortcuts: "/" search, "t" theme, "g <key>" jump to a section view
 let gPressedAt = 0;
 const GOTO = { n: "news", a: "attacks", f: "forums", l: "learn", k: "kev" };
 document.addEventListener("keydown", (e) => {
@@ -873,28 +1229,44 @@ document.addEventListener("keydown", (e) => {
   const target = GOTO[e.key.toLowerCase()];
   if (target && Date.now() - gPressedAt < 800) {
     e.preventDefault();
-    document.getElementById(target).scrollIntoView({ behavior: "smooth" });
+    setView(target);
   }
 });
 
 // ---------------------------------------------------------------------------
-// Scrollspy — highlight the active nav link (topbar + bottom tabbar)
+// Section navigation — the top nav and mobile tab bar switch views.
 // ---------------------------------------------------------------------------
-const sections = ["news", "attacks", "forums", "learn"]
-  .map((id) => document.getElementById(id))
-  .filter(Boolean);
 const navLinks = document.querySelectorAll(".topnav a, .tabbar a");
-if ("IntersectionObserver" in window) {
-  const spy = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (en.isIntersecting) {
-        const id = en.target.id;
-        navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
-      }
-    });
-  }, { rootMargin: "-30% 0px -60% 0px" });
-  sections.forEach((s) => spy.observe(s));
+
+function updateActiveNav() {
+  navLinks.forEach((a) => {
+    const active = a.getAttribute("href") === "#" + currentView;
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
 }
+
+navLinks.forEach((a) => {
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    setView(a.getAttribute("href").slice(1));
+  });
+});
+
+window.addEventListener("popstate", () => {
+  const view = location.hash.replace("#", "");
+  setView(VIEW_IDS.includes(view) ? view : "news", { push: false, scroll: false });
+});
+
+updateSectionMeta();
+const initialView = location.hash.replace("#", "");
+if (VIEW_IDS.includes(initialView) && initialView !== "news") {
+  currentView = initialView;
+  document.body.dataset.view = initialView;
+  updateSectionMeta();
+}
+updateActiveNav();
 
 // ---------------------------------------------------------------------------
 showSkeletons();

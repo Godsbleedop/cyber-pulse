@@ -1571,35 +1571,88 @@ let cardDetailsTarget = null;
 // ---------------------------------------------------------------------------
 function showCardDetails(item, e) {
   hideCardDetails();
-  var overlay = document.createElement('div');
-  overlay.className = 'card-details-overlay';
-  overlay.innerHTML = '<div class="card-details">' +
-    '<div class="card-header"><span class="card-title">' + escapeHtml(item.title) + '</span>' +
-    '<button class="card-close" aria-label="Close"></button></div>' +
-    '<div class="card-content">' +
-    '<span class="card-source">' + escapeHtml(item.source) + '</span>' +
-    '<p class="card-excerpt">' + escapeHtml(item.snippet ? item.snippet.substring(0, 400) : 'No excerpt available.') + '</p>' +
-    '<button class="visit-site" data-link="' + escapeHtml(item.link) + '">Visit Site</button>' +
-    '</div></div>';
+  
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  
+  const categoryColor = categoryColor(item.category) || '#0b6b6f';
+  const timeAgo = item.date ? timeAgo(item.date) : '';
+  const snippet = item.snippet ? item.snippet : 'No excerpt available.';
+  
+  overlay.innerHTML = 
+    '<div class="modal-card">' +
+      '<button class="modal-close" aria-label="Close">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+          '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+        '</svg>' +
+      '</button>' +
+      '<div class="modal-meta">' +
+        '<span class="modal-category" style="color: ' + categoryColor + '; background: ' + categoryColor + '22; border-color: ' + categoryColor + '66;">' + escapeHtml(item.category) + '</span>' +
+        '<span class="modal-source">' + escapeHtml(item.source) + '</span>' +
+        (timeAgo ? '<span class="modal-time">' + escapeHtml(timeAgo) + '</span>' : '') +
+      '</div>' +
+      '<h2 class="modal-title">' + escapeHtml(item.title) + '</h2>' +
+      '<div class="modal-body">' + escapeHtml(snippet) + '</div>' +
+      '<div class="modal-actions">' +
+        '<button class="modal-btn-primary" data-link="' + escapeHtml(item.link) + '">' +
+          'Read full article' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="5" y1="12" x2="19" y2="12"></line>' +
+            '<polyline points="12 5 19 12 12 19"></polyline>' +
+          '</svg>' +
+        '</button>' +
+        '<button class="modal-btn-ghost" data-link="' + escapeHtml(item.link) + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>' +
+            '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
+          '</svg>' +
+          'Copy link' +
+        '</button>' +
+      '</div>' +
+    '</div>';
+  
   document.body.appendChild(overlay);
-  requestAnimationFrame(function() { overlay.classList.add('visible'); });
+  
+  requestAnimationFrame(function() {
+    overlay.classList.add('active');
+  });
+  
   overlay.addEventListener('click', function(ev) {
-    if (ev.target.classList.contains('card-close') || ev.target === overlay) hideCardDetails();
-    if (ev.target.classList.contains('visit-site')) {
-      window.open(ev.target.dataset.link, '_blank', 'noopener');
+    if (ev.target === overlay || ev.target.closest('.modal-close')) {
+      hideCardDetails();
+    }
+    const primaryBtn = ev.target.closest('.modal-btn-primary');
+    if (primaryBtn) {
+      window.open(primaryBtn.dataset.link, '_blank', 'noopener');
+    }
+    const ghostBtn = ev.target.closest('.modal-btn-ghost');
+    if (ghostBtn) {
+      navigator.clipboard.writeText(ghostBtn.dataset.link).then(function() {
+        const originalHTML = ghostBtn.innerHTML;
+        ghostBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Copied!';
+        setTimeout(function() {
+          ghostBtn.innerHTML = originalHTML;
+        }, 2000);
+      });
     }
   });
+  
   document.addEventListener('keydown', onCardDetailsEsc);
 }
+
 function hideCardDetails() {
-  var overlay = document.querySelector('.card-details-overlay.visible');
+  const overlay = document.querySelector('.modal-overlay.active');
   if (overlay) {
-    overlay.classList.remove('visible');
+    overlay.classList.remove('active');
     setTimeout(function() { overlay.remove(); }, 300);
   }
   document.removeEventListener('keydown', onCardDetailsEsc);
 }
-function onCardDetailsEsc(e) { if (e.key === 'Escape') hideCardDetails(); }
+
+function onCardDetailsEsc(e) {
+  if (e.key === 'Escape') hideCardDetails();
+}
 
 // ---------------------------------------------------------------------------
 // Keyboard shortcut help overlay

@@ -491,7 +491,7 @@ function newsCard(item, cls) {
   const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : "";
   e.innerHTML = `
     <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${ICONS.bookmark}</button>
-    <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
+    <div class="card__body" data-link="${escapeHtml(item.link)}">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
       ${snippet}
@@ -500,7 +500,7 @@ function newsCard(item, cls) {
         ${metaTime}
         ${metaRead}
       </div>
-    </a>`;
+    </div>`;
   return e;
 }
 
@@ -1079,7 +1079,12 @@ document.getElementById("bento").addEventListener("click", (e) => {
     return;
   }
   const link = e.target.closest(".card__body");
-  if (link) markRead(link.getAttribute("href"));
+  if (link) {
+    const itemLink = link.getAttribute("data-link");
+    markRead(itemLink);
+    const item = state.news.find((i) => i.link === itemLink);
+    if (item) showCardDetails(item, e);
+  }
 });
 document.getElementById("mark-all-read").addEventListener("click", () => {
   if (allNewsRead()) {
@@ -1211,6 +1216,11 @@ document.addEventListener("keydown", (e) => {
   if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
 
+  if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+    e.preventDefault();
+    showShortcutsOverlay();
+    return;
+  }
   if (e.key === "/") {
     e.preventDefault();
     searchInput.focus();
@@ -1555,193 +1565,79 @@ let cardDetailsTimeout = null;
 let cardDetailsTarget = null;
 
 // Show card details popup
+
+// ---------------------------------------------------------------------------
+// Card detail popup
+// ---------------------------------------------------------------------------
 function showCardDetails(item, e) {
-  // Don't show if clicking on bookmark or other non-content area
-  const fromBookmark = e.target.closest('.card__bookmark');
-  if (fromBookmark) return;
-
-  // Hide any existing popup
   hideCardDetails();
-
-  cardDetailsTarget = item;
-
-  const overlay = document.createElement('div');
+  var overlay = document.createElement('div');
   overlay.className = 'card-details-overlay';
-  overlay.innerHTML = `
-    <div class="card-details">
-      <div class="card-header">
-        <span class="card-title">${escapeHtml(item.title)}</span>
-        <button class="card-close" aria-label="Close details"></button>
-      </div>
-      <div class="card-content">
-        <span class="card-source">${escapeHtml(item.source)}</span>
-        <p class="card-excerpt">${item.snippet ? escapeHtml(item.snippet.substring(0, 300)) : 'No excerpt available.'}</p>
-        <button class="visit-site" data-link="${escapeHtml(item.link)}" target="_blank" rel="noopener">Visit Site</button>
-      </div>
-    </div>
-  `;
+  overlay.innerHTML = '<div class="card-details">' +
+    '<div class="card-header"><span class="card-title">' + escapeHtml(item.title) + '</span>' +
+    '<button class="card-close" aria-label="Close"></button></div>' +
+    '<div class="card-content">' +
+    '<span class="card-source">' + escapeHtml(item.source) + '</span>' +
+    '<p class="card-excerpt">' + escapeHtml(item.snippet ? item.snippet.substring(0, 400) : 'No excerpt available.') + '</p>' +
+    '<button class="visit-site" data-link="' + escapeHtml(item.link) + '">Visit Site</button>' +
+    '</div></div>';
   document.body.appendChild(overlay);
-  overlay.classList.add('visible');
-
-  // Close on overlay click or escape
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay || e.target.classList.contains('card-close')) {
-      hideCardDetails();
+  requestAnimationFrame(function() { overlay.classList.add('visible'); });
+  overlay.addEventListener('click', function(ev) {
+    if (ev.target.classList.contains('card-close') || ev.target === overlay) hideCardDetails();
+    if (ev.target.classList.contains('visit-site')) {
+      window.open(ev.target.dataset.link, '_blank', 'noopener');
     }
   });
   document.addEventListener('keydown', onCardDetailsEsc);
 }
-
-// Hide card details popup
 function hideCardDetails() {
-  const overlay = document.querySelector('.card-details-overlay.visible');
+  var overlay = document.querySelector('.card-details-overlay.visible');
   if (overlay) {
     overlay.classList.remove('visible');
-    // Remove after animation
-    setTimeout(() => overlay.remove(), 300);
+    setTimeout(function() { overlay.remove(); }, 300);
   }
   document.removeEventListener('keydown', onCardDetailsEsc);
 }
+function onCardDetailsEsc(e) { if (e.key === 'Escape') hideCardDetails(); }
 
-function onCardDetailsEsc(e) {
-  if (e.key === 'Escape') {
-    hideCardDetails();
-  }
-}
-
-// Initialize card click handlers after content loads
-function initCardClicks() {
-  // Remove any existing handlers to prevent duplicates
-  document.querySelectorAll('.card').forEach(card => {
-    card.replaceCardClickHandler();
-  });
-}
-
-// Add this method to the Card prototype or wrap the creation
-// Actually, let's just add the handler setup after renderBento runs
-
-// Override the card click to show details instead of redirecting
-document.addEventListener('DOMContentLoaded', () => {
-  // Set up click handlers after content loads
-  setTimeout(initCardClicks, 100);
-});
-
-// Make newsCard add a click handler
-function newsCard(item, cls) {
-  const e = document.createElement('article');
-  e.className = 'card ' + cls;
-  e.dataset.category = item.category;
-  e.style.setProperty('--cat-color', categoryColor(item.category));
-  const fav = isFavorite(item.category);
-  if (fav) e.classList.add('card--favorite');
-  if (isRead(item.link)) e.classList.add('card--read');
-  const saved = isBookmarked(item.link);
-  const time = timeAgo(item.date);
-  const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
-  const read = readingTime(item.snippet);
-  const metaRead = read ? `<span class="card__dot">·</span><span class="card__time">${read}</span>` : "";
-  const showSnippet = item.snippet && (cls === 'card--hero' || cls === 'card--medium');
-  const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : '';
-  e.innerHTML = `
-    <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? 'Remove bookmark' : 'Bookmark'}" type="button">${ICONS.bookmark}</button>
-    <a class='card__body' data-link '${escapeHtml(item.link)}'>
-      <span class='card__tag' style='--cat-color:${categoryColor(item.category)}'>${escapeHtml(item.category)}</span>
-      <h3 class='card__title'>${escapeHtml(item.title)}</h3>
-      ${snippet}
-      <div class='card__meta'>
-        <span class='card__source'>${escapeHtml(item.source)}</span>
-        ${metaTime}
-        ${metaRead}
-      </div>
-    </a>`;
-
-  // Add click handler to the card body link
-  const cardBody = e.querySelector('.card__body');
-  if (cardBody) {
-    cardBody.addEventListener('click', (e) => {
-      e.preventDefault();
-      showCardDetails(item, e);
-    });
-  }
-
-  return e;
-}
-// --- keyboard shortcut help overlay ---
-const SHORTCUTS = [
+// ---------------------------------------------------------------------------
+// Keyboard shortcut help overlay
+// ---------------------------------------------------------------------------
+var SHORTCUTS = [
   { keys: ['/'], desc: 'Focus search' },
+  { keys: ['?'], desc: 'Show keyboard shortcuts' },
   { keys: ['t'], desc: 'Toggle dark/light theme' },
   { keys: ['g', 'n'], desc: 'Jump to News' },
   { keys: ['g', 'a'], desc: 'Jump to Attacks' },
   { keys: ['g', 'f'], desc: 'Jump to Forums' },
   { keys: ['g', 'l'], desc: 'Jump to Learn' },
   { keys: ['g', 'k'], desc: 'Jump to Exploited (KEV)' },
-  { keys: ['?'], desc: 'Show keyboard shortcuts' },
-  { keys: ['Escape'], desc: 'Close popup or drawer' },
+  { keys: ['Escape'], desc: 'Close popup or drawer' }
 ];
 
 function showShortcutsOverlay() {
-  hideShortcutsOverlay(); // Remove any existing
-
-  const overlay = document.createElement('div');
+  hideShortcutsOverlay();
+  var overlay = document.createElement('div');
   overlay.className = 'shortcuts-overlay';
-
-  let itemsHTML = SHORTCUTS.map(s => {
-    const keysHTML = s.keys.map(k => `<span class="shortcut-key">${k}</span>`).join(' + ');
-    return `
-      <div class="shortcut-item">
-        <div class="shortcut-keys">${keysHTML}</div>
-        <div class="shortcut-desc">${s.desc}</div>
-      </div>
-    `;
+  var items = SHORTCUTS.map(function(s) {
+    var keys = s.keys.map(function(k) { return '<span class="shortcut-key">' + k + '</span>'; }).join(' + ');
+    return '<div class="shortcut-item"><div class="shortcut-keys">' + keys + '</div><div class="shortcut-desc">' + s.desc + '</div></div>';
   }).join('');
-
-  overlay.innerHTML = `
-    <div class="shortcuts-panel">
-      <div class="shortcuts-header">
-        <h2>Keyboard Shortcuts</h2>
-        <button class="shortcuts-close" aria-label="Close shortcuts">✕</button>
-      </div>
-      ${itemsHTML}
-    </div>
-  `;
-
+  overlay.innerHTML = '<div class="shortcuts-panel"><div class="shortcuts-header"><h2>Keyboard Shortcuts</h2><button class="shortcuts-close" aria-label="Close"></button></div>' + items + '</div>';
   document.body.appendChild(overlay);
-  overlay.classList.add('visible');
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay || e.target.classList.contains('shortcuts-close')) {
-      hideShortcutsOverlay();
-    }
+  requestAnimationFrame(function() { overlay.classList.add('visible'); });
+  overlay.addEventListener('click', function(ev) {
+    if (ev.target.classList.contains('shortcuts-close') || ev.target === overlay) hideShortcutsOverlay();
   });
-
   document.addEventListener('keydown', onShortcutsEsc);
 }
-
 function hideShortcutsOverlay() {
-  const overlay = document.querySelector('.shortcuts-overlay.visible');
+  var overlay = document.querySelector('.shortcuts-overlay.visible');
   if (overlay) {
     overlay.classList.remove('visible');
-    setTimeout(() => overlay.remove(), 250);
+    setTimeout(function() { overlay.remove(); }, 250);
   }
   document.removeEventListener('keydown', onShortcutsEsc);
 }
-
-function onShortcutsEsc(e) {
-  if (e.key === 'Escape') {
-    hideShortcutsOverlay();
-  }
-}
-
-// Add ? to show shortcuts in the main keyboard handler
-// Find the existing keyboard handler and add ? support
-// Actually, let's add it at the end with a new handler
-document.addEventListener('keydown', (e) => {
-  const tag = (e.target.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-  if (e.key === '?') {
-    e.preventDefault();
-    showShortcutsOverlay();
-  }
-});
+function onShortcutsEsc(e) { if (e.key === 'Escape') hideShortcutsOverlay(); }

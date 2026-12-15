@@ -1666,3 +1666,82 @@ function newsCard(item, cls) {
 
   return e;
 }
+// --- keyboard shortcut help overlay ---
+const SHORTCUTS = [
+  { keys: ['/'], desc: 'Focus search' },
+  { keys: ['t'], desc: 'Toggle dark/light theme' },
+  { keys: ['g', 'n'], desc: 'Jump to News' },
+  { keys: ['g', 'a'], desc: 'Jump to Attacks' },
+  { keys: ['g', 'f'], desc: 'Jump to Forums' },
+  { keys: ['g', 'l'], desc: 'Jump to Learn' },
+  { keys: ['g', 'k'], desc: 'Jump to Exploited (KEV)' },
+  { keys: ['?'], desc: 'Show keyboard shortcuts' },
+  { keys: ['Escape'], desc: 'Close popup or drawer' },
+];
+
+function showShortcutsOverlay() {
+  hideShortcutsOverlay(); // Remove any existing
+
+  const overlay = document.createElement('div');
+  overlay.className = 'shortcuts-overlay';
+
+  let itemsHTML = SHORTCUTS.map(s => {
+    const keysHTML = s.keys.map(k => `<span class="shortcut-key">${k}</span>`).join(' + ');
+    return `
+      <div class="shortcut-item">
+        <div class="shortcut-keys">${keysHTML}</div>
+        <div class="shortcut-desc">${s.desc}</div>
+      </div>
+    `;
+  }).join('');
+
+  overlay.innerHTML = `
+    <div class="shortcuts-panel">
+      <div class="shortcuts-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button class="shortcuts-close" aria-label="Close shortcuts">✕</button>
+      </div>
+      ${itemsHTML}
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  overlay.classList.add('visible');
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay || e.target.classList.contains('shortcuts-close')) {
+      hideShortcutsOverlay();
+    }
+  });
+
+  document.addEventListener('keydown', onShortcutsEsc);
+}
+
+function hideShortcutsOverlay() {
+  const overlay = document.querySelector('.shortcuts-overlay.visible');
+  if (overlay) {
+    overlay.classList.remove('visible');
+    setTimeout(() => overlay.remove(), 250);
+  }
+  document.removeEventListener('keydown', onShortcutsEsc);
+}
+
+function onShortcutsEsc(e) {
+  if (e.key === 'Escape') {
+    hideShortcutsOverlay();
+  }
+}
+
+// Add ? to show shortcuts in the main keyboard handler
+// Find the existing keyboard handler and add ? support
+// Actually, let's add it at the end with a new handler
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  if (e.key === '?') {
+    e.preventDefault();
+    showShortcutsOverlay();
+  }
+});

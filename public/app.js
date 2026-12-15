@@ -1575,8 +1575,8 @@ function showCardDetails(item, e) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   
-  const categoryColor = categoryColor(item.category) || '#0b6b6f';
-  const timeAgo = item.date ? timeAgo(item.date) : '';
+  const catColor = categoryColor(item.category) || '#0b6b6f';
+  const timeAgoText = item.date ? timeAgo(item.date) : '';
   const snippet = item.snippet ? item.snippet : 'No excerpt available.';
   
   overlay.innerHTML = 
@@ -1588,9 +1588,9 @@ function showCardDetails(item, e) {
         '</svg>' +
       '</button>' +
       '<div class="modal-meta">' +
-        '<span class="modal-category" style="color: ' + categoryColor + '; background: ' + categoryColor + '22; border-color: ' + categoryColor + '66;">' + escapeHtml(item.category) + '</span>' +
+        '<span class="modal-category" style="color: ' + catColor + '; background: ' + catColor + '22; border-color: ' + catColor + '66;">' + escapeHtml(item.category) + '</span>' +
         '<span class="modal-source">' + escapeHtml(item.source) + '</span>' +
-        (timeAgo ? '<span class="modal-time">' + escapeHtml(timeAgo) + '</span>' : '') +
+        (timeAgoText ? '<span class="modal-time">' + escapeHtml(timeAgoText) + '</span>' : '') +
       '</div>' +
       '<h2 class="modal-title">' + escapeHtml(item.title) + '</h2>' +
       '<div class="modal-body">' + escapeHtml(snippet) + '</div>' +

@@ -1587,3 +1587,100 @@ body.drawer-open { overflow: hidden; }
   }
   .ticker__mover { /* animation removed, using Anime JS instead */ }
 }
+
+/* --- card detail popup overlay --- */
+.card-details-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.card-details-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+.card-details-overlay .card-details {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  width: 90%;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: var(--space-5);
+  z-index: 1001;
+  box-shadow: var(--shadow-hover);
+  animation: cardPopIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes cardPopIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+.card-details-overlay .card-details .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -var(--space-5) -var(--space-5) var(--space-5);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--rule);
+}
+.card-details-overlay .card-details .card-header .card-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.card-details-overlay .card-details .card-header .card-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--ink-soft);
+  line-height: 1;
+}
+.card-details-overlay .card-details .card-content {
+  padding: var(--space-4) 0;
+}
+.card-details-overlay .card-details .card-source {
+  font-size: 0.85rem;
+  color: var(--accent);
+  margin-bottom: var(--space-3);
+  display: inline-block;
+}
+.card-details-overlay .card-details .card-excerpt {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  margin-bottom: var(--space-4);
+}
+.card-details-overlay .card-details .visit-site {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.card-details-overlay .card-details .visit-site:hover {
+  background: var(--accent-soft);
+  color: var(--on-accent);
+}

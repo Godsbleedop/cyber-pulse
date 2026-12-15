@@ -1550,3 +1550,119 @@ document.addEventListener("keydown", (e) => {
 
 // Load glossary on startup
 loadGlossary();
+// --- card detail popup state ---
+let cardDetailsTimeout = null;
+let cardDetailsTarget = null;
+
+// Show card details popup
+function showCardDetails(item, e) {
+  // Don't show if clicking on bookmark or other non-content area
+  const fromBookmark = e.target.closest('.card__bookmark');
+  if (fromBookmark) return;
+
+  // Hide any existing popup
+  hideCardDetails();
+
+  cardDetailsTarget = item;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'card-details-overlay';
+  overlay.innerHTML = `
+    <div class="card-details">
+      <div class="card-header">
+        <span class="card-title">${escapeHtml(item.title)}</span>
+        <button class="card-close" aria-label="Close details"></button>
+      </div>
+      <div class="card-content">
+        <span class="card-source">${escapeHtml(item.source)}</span>
+        <p class="card-excerpt">${item.snippet ? escapeHtml(item.snippet.substring(0, 300)) : 'No excerpt available.'}</p>
+        <button class="visit-site" data-link="${escapeHtml(item.link)}" target="_blank" rel="noopener">Visit Site</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.classList.add('visible');
+
+  // Close on overlay click or escape
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay || e.target.classList.contains('card-close')) {
+      hideCardDetails();
+    }
+  });
+  document.addEventListener('keydown', onCardDetailsEsc);
+}
+
+// Hide card details popup
+function hideCardDetails() {
+  const overlay = document.querySelector('.card-details-overlay.visible');
+  if (overlay) {
+    overlay.classList.remove('visible');
+    // Remove after animation
+    setTimeout(() => overlay.remove(), 300);
+  }
+  document.removeEventListener('keydown', onCardDetailsEsc);
+}
+
+function onCardDetailsEsc(e) {
+  if (e.key === 'Escape') {
+    hideCardDetails();
+  }
+}
+
+// Initialize card click handlers after content loads
+function initCardClicks() {
+  // Remove any existing handlers to prevent duplicates
+  document.querySelectorAll('.card').forEach(card => {
+    card.replaceCardClickHandler();
+  });
+}
+
+// Add this method to the Card prototype or wrap the creation
+// Actually, let's just add the handler setup after renderBento runs
+
+// Override the card click to show details instead of redirecting
+document.addEventListener('DOMContentLoaded', () => {
+  // Set up click handlers after content loads
+  setTimeout(initCardClicks, 100);
+});
+
+// Make newsCard add a click handler
+function newsCard(item, cls) {
+  const e = document.createElement('article');
+  e.className = 'card ' + cls;
+  e.dataset.category = item.category;
+  e.style.setProperty('--cat-color', categoryColor(item.category));
+  const fav = isFavorite(item.category);
+  if (fav) e.classList.add('card--favorite');
+  if (isRead(item.link)) e.classList.add('card--read');
+  const saved = isBookmarked(item.link);
+  const time = timeAgo(item.date);
+  const metaTime = time ? `<span class="card__dot">·</span><span class="card__time">${time}</span>` : "";
+  const read = readingTime(item.snippet);
+  const metaRead = read ? `<span class="card__dot">·</span><span class="card__time">${read}</span>` : "";
+  const showSnippet = item.snippet && (cls === 'card--hero' || cls === 'card--medium');
+  const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : '';
+  e.innerHTML = `
+    <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? 'Remove bookmark' : 'Bookmark'}" type="button">${ICONS.bookmark}</button>
+    <a class='card__body' data-link '${escapeHtml(item.link)}'>
+      <span class='card__tag' style='--cat-color:${categoryColor(item.category)}'>${escapeHtml(item.category)}</span>
+      <h3 class='card__title'>${escapeHtml(item.title)}</h3>
+      ${snippet}
+      <div class='card__meta'>
+        <span class='card__source'>${escapeHtml(item.source)}</span>
+        ${metaTime}
+        ${metaRead}
+      </div>
+    </a>`;
+
+  // Add click handler to the card body link
+  const cardBody = e.querySelector('.card__body');
+  if (cardBody) {
+    cardBody.addEventListener('click', (e) => {
+      e.preventDefault();
+      showCardDetails(item, e);
+    });
+  }
+
+  return e;
+}

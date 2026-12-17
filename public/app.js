@@ -491,7 +491,7 @@ function newsCard(item, cls) {
   const snippet = showSnippet ? `<p class="card__snippet">${escapeHtml(truncate(item.snippet, 140))}</p>` : "";
   e.innerHTML = `
     <button class="card__bookmark" data-link="${escapeHtml(item.link)}" aria-pressed="${saved}" aria-label="${saved ? "Remove bookmark" : "Bookmark"}" type="button">${ICONS.bookmark}</button>
-    <div class="card__body" data-link="${escapeHtml(item.link)}">
+    <a class="card__body" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">
       <span class="card__tag" style="--cat-color:${categoryColor(item.category)}">${escapeHtml(item.category)}</span>
       <h3 class="card__title">${escapeHtml(item.title)}</h3>
       ${snippet}
@@ -500,7 +500,7 @@ function newsCard(item, cls) {
         ${metaTime}
         ${metaRead}
       </div>
-    </div>`;
+    </a>`;
   return e;
 }
 
@@ -1079,12 +1079,7 @@ document.getElementById("bento").addEventListener("click", (e) => {
     return;
   }
   const link = e.target.closest(".card__body");
-  if (link) {
-    const itemLink = link.getAttribute("data-link");
-    markRead(itemLink);
-    const item = state.news.find((i) => i.link === itemLink);
-    if (item) showCardDetails(item, e);
-  }
+  if (link) markRead(link.getAttribute("href"));
 });
 document.getElementById("mark-all-read").addEventListener("click", () => {
   if (allNewsRead()) {
@@ -1216,11 +1211,6 @@ document.addEventListener("keydown", (e) => {
   if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-  if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
-    e.preventDefault();
-    showShortcutsOverlay();
-    return;
-  }
   if (e.key === "/") {
     e.preventDefault();
     searchInput.focus();
@@ -1560,137 +1550,3 @@ document.addEventListener("keydown", (e) => {
 
 // Load glossary on startup
 loadGlossary();
-// --- card detail popup state ---
-let cardDetailsTimeout = null;
-let cardDetailsTarget = null;
-
-// Show card details popup
-
-// ---------------------------------------------------------------------------
-// Card detail popup
-// ---------------------------------------------------------------------------
-function showCardDetails(item, e) {
-  hideCardDetails();
-  
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay';
-  
-  const catColor = categoryColor(item.category) || '#0b6b6f';
-  const timeAgoText = item.date ? timeAgo(item.date) : '';
-  const snippet = item.snippet ? item.snippet : 'No excerpt available.';
-  
-  overlay.innerHTML = 
-    '<div class="modal-card">' +
-      '<button class="modal-close" aria-label="Close">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<line x1="18" y1="6" x2="6" y2="18"></line>' +
-          '<line x1="6" y1="6" x2="18" y2="18"></line>' +
-        '</svg>' +
-      '</button>' +
-      '<div class="modal-meta">' +
-        '<span class="modal-category" style="color: ' + catColor + '; background: ' + catColor + '22; border-color: ' + catColor + '66;">' + escapeHtml(item.category) + '</span>' +
-        '<span class="modal-source">' + escapeHtml(item.source) + '</span>' +
-        (timeAgoText ? '<span class="modal-time">' + escapeHtml(timeAgoText) + '</span>' : '') +
-      '</div>' +
-      '<h2 class="modal-title">' + escapeHtml(item.title) + '</h2>' +
-      '<div class="modal-body">' + escapeHtml(snippet) + '</div>' +
-      '<div class="modal-actions">' +
-        '<button class="modal-btn-primary" data-link="' + escapeHtml(item.link) + '">' +
-          'Read full article' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<line x1="5" y1="12" x2="19" y2="12"></line>' +
-            '<polyline points="12 5 19 12 12 19"></polyline>' +
-          '</svg>' +
-        '</button>' +
-        '<button class="modal-btn-ghost" data-link="' + escapeHtml(item.link) + '">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>' +
-            '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
-          '</svg>' +
-          'Copy link' +
-        '</button>' +
-      '</div>' +
-    '</div>';
-  
-  document.body.appendChild(overlay);
-  
-  requestAnimationFrame(function() {
-    overlay.classList.add('active');
-  });
-  
-  overlay.addEventListener('click', function(ev) {
-    if (ev.target === overlay || ev.target.closest('.modal-close')) {
-      hideCardDetails();
-    }
-    const primaryBtn = ev.target.closest('.modal-btn-primary');
-    if (primaryBtn) {
-      window.open(primaryBtn.dataset.link, '_blank', 'noopener');
-    }
-    const ghostBtn = ev.target.closest('.modal-btn-ghost');
-    if (ghostBtn) {
-      navigator.clipboard.writeText(ghostBtn.dataset.link).then(function() {
-        const originalHTML = ghostBtn.innerHTML;
-        ghostBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Copied!';
-        setTimeout(function() {
-          ghostBtn.innerHTML = originalHTML;
-        }, 2000);
-      });
-    }
-  });
-  
-  document.addEventListener('keydown', onCardDetailsEsc);
-}
-
-function hideCardDetails() {
-  const overlay = document.querySelector('.modal-overlay.active');
-  if (overlay) {
-    overlay.classList.remove('active');
-    setTimeout(function() { overlay.remove(); }, 300);
-  }
-  document.removeEventListener('keydown', onCardDetailsEsc);
-}
-
-function onCardDetailsEsc(e) {
-  if (e.key === 'Escape') hideCardDetails();
-}
-
-// ---------------------------------------------------------------------------
-// Keyboard shortcut help overlay
-// ---------------------------------------------------------------------------
-var SHORTCUTS = [
-  { keys: ['/'], desc: 'Focus search' },
-  { keys: ['?'], desc: 'Show keyboard shortcuts' },
-  { keys: ['t'], desc: 'Toggle dark/light theme' },
-  { keys: ['g', 'n'], desc: 'Jump to News' },
-  { keys: ['g', 'a'], desc: 'Jump to Attacks' },
-  { keys: ['g', 'f'], desc: 'Jump to Forums' },
-  { keys: ['g', 'l'], desc: 'Jump to Learn' },
-  { keys: ['g', 'k'], desc: 'Jump to Exploited (KEV)' },
-  { keys: ['Escape'], desc: 'Close popup or drawer' }
-];
-
-function showShortcutsOverlay() {
-  hideShortcutsOverlay();
-  var overlay = document.createElement('div');
-  overlay.className = 'shortcuts-overlay';
-  var items = SHORTCUTS.map(function(s) {
-    var keys = s.keys.map(function(k) { return '<span class="shortcut-key">' + k + '</span>'; }).join(' + ');
-    return '<div class="shortcut-item"><div class="shortcut-keys">' + keys + '</div><div class="shortcut-desc">' + s.desc + '</div></div>';
-  }).join('');
-  overlay.innerHTML = '<div class="shortcuts-panel"><div class="shortcuts-header"><h2>Keyboard Shortcuts</h2><button class="shortcuts-close" aria-label="Close"></button></div>' + items + '</div>';
-  document.body.appendChild(overlay);
-  requestAnimationFrame(function() { overlay.classList.add('visible'); });
-  overlay.addEventListener('click', function(ev) {
-    if (ev.target.classList.contains('shortcuts-close') || ev.target === overlay) hideShortcutsOverlay();
-  });
-  document.addEventListener('keydown', onShortcutsEsc);
-}
-function hideShortcutsOverlay() {
-  var overlay = document.querySelector('.shortcuts-overlay.visible');
-  if (overlay) {
-    overlay.classList.remove('visible');
-    setTimeout(function() { overlay.remove(); }, 250);
-  }
-  document.removeEventListener('keydown', onShortcutsEsc);
-}
-function onShortcutsEsc(e) { if (e.key === 'Escape') hideShortcutsOverlay(); }
